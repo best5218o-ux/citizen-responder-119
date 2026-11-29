@@ -88,7 +88,7 @@ function onMsg(m){
  if(m.t==='clear'){if(me.name&&st!=='reg'){pub({t:'join',id:me.id,name:me.name,role:me.role});if(st==='story'||st==='storyend')return;st='standby';call=null;assign=null;sirenOff();metroOff();render()}return}
  if(m.t==='reset'){if(st!=='reg'&&st!=='story'&&st!=='storyend'){st='standby';call=null;assign=null;sirenOff();metroOff();render()}return}
  if(m.t==='whois'){if(me.name&&st!=='reg')pub({t:'join',id:me.id,name:me.name,role:me.role});return}
- if(m.t==='call'&&st==='standby'&&m.targets&&m.targets.includes(me.id)){stopCd();call=m;local=false;st='alert';sirenOn();render();return}
+ if(m.t==='call'&&['standby','story','storyend'].includes(st)&&m.targets&&m.targets.includes(me.id)){stopCd();metroOff();sirenOff();call=m;local=false;st='alert';sirenOn();render();return}
  if(m.t==='assign'&&call&&m.callId===call.callId&&m.id===me.id){assign=m;st=m.role==='spare'?'spare':'role';render();return}
  if(m.t==='handoff'&&call&&m.callId===call.callId&&['role','cpr','spare','alert'].includes(st)){sirenOff();metroOff();st='done';render();return}
  if(m.t==='cancel'&&call&&m.callId===call.callId&&st==='alert'){sirenOff();st='standby';call=null;render()}
