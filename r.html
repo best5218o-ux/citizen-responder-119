@@ -64,6 +64,7 @@ label.ck input{width:22px;height:22px;flex:none;margin-top:1px}
 <div class="top"><div><b>119 시민응답자</b><br><span>시제품 · 실시간 시연</span></div><span id="roomlbl"></span></div>
 <div class="wrap" id="app"></div>
 <div class="net" id="net">연결 중…</div>
+<div class="net" style="padding-top:0"><a href="index.html?stay=1" style="color:inherit">시제품 전체 화면(상황실·대시보드) 보기</a></div>
 <script>
 const q=new URLSearchParams(location.search);const ROOM=(q.get('room')||'1201').replace(/[^0-9a-zA-Z]/g,'').slice(0,12);
 const TOPIC='kffa-crr119-'+ROOM;document.getElementById('roomlbl').textContent='시연방 '+ROOM;
@@ -149,7 +150,7 @@ function tickStory(now) {
   if (!seg) { endStory(); return; }
   if (seg.alert) {
     if (!SY.alertAt) { SY.alertAt = now; SY.t = seg.at; setPanel('alert'); sirenOn(); }
-    const left = Math.max(0, 15 - Math.floor((now - SY.alertAt) / 1000));
+    const left = Math.max(0, 5 - Math.floor((now - SY.alertAt) / 1000));
     const e = document.getElementById('autoacc'); if (e) e.textContent = left;
     if (SY.acc || left <= 0) { sirenOff(); SY.i++; SY.segStart = now; }
   } else {
@@ -199,7 +200,7 @@ function setPanel(ph) {
   if (ph === 'call') h = `<div class="pn"><b>119 상황실이 신고를 받고 있습니다</b><p class="small">배우자(76세)는 상황실의 영상통화 지도를 받으며 가슴압박을 시작합니다.</p></div>`;
   if (ph === 'ai') h = `<div class="pn ai"><b>🤖 AI 도착지연 예측</b><div class="gauge"><i style="width:95%"></i></div><p style="margin:6px 0 0"><b style="color:var(--red);font-size:22px">95%</b> 6분 안에 도착하지 못할 확률</p><p class="small">관할 구급차 다른 현장 · 인접 센터 9.5km · 심야 농촌 → 기준(50%) 초과 → <b>시민응답자 호출</b></p></div>`;
   if (ph === 'alert') h = `<div class="alert"><div style="font-size:15px">🚨 심정지 의심 신고</div><div class="big">내 위치에서 약 ${r1 ? 240 : 250}m</div><div style="font-size:14px">구급차 도착 예상 약 12분 · 6분 내 미도착 확률 95%</div></div>
-    <button class="btn red" id="sacc">수락 — 출동합니다</button><button class="btn ghost" id="sdec" style="font-size:15px;padding:11px">이번에는 어렵습니다</button><p class="small" style="text-align:center"><b id="autoacc">15</b>초 뒤 자동으로 수락하고 계속 진행합니다(체험)</p>`;
+    <button class="btn red" id="sacc">수락 — 출동합니다</button><button class="btn ghost" id="sdec" style="font-size:15px;padding:11px">이번에는 어렵습니다</button><p class="small" style="text-align:center"><b id="autoacc">5</b>초 뒤 자동으로 수락하고 계속 진행합니다(체험)</p>`;
   if (ph === 'assign') h = `<div class="role"><div class="k">수락 완료 — 당신의 역할</div><div class="v">${r1 ? '현장 직행 → 가슴압박' : '마을회관 AED 확보 → 전달'}</div><p class="small" style="margin:6px 0 0">${r1 ? '다른 응답자가 AED를 가져옵니다' : '이웃 의용소방대원이 먼저 가슴압박을 시작합니다'}</p></div>`;
   if (ph === 'move') h = `<div class="role"><div class="k">이동 중</div><div class="v">${r1 ? '환자 집으로 240m' : 'AED 들고 환자 집으로 110m'}</div><p class="small" style="margin:6px 0 0">지도에서 내 위치(링 표시)가 움직입니다 · 상황실이 현관 위치를 안내합니다</p></div>`;
   if (ph === 'aedget') h = `<div class="role"><div class="k">마을회관 AED 잠금 보관함</div><div class="v">일회용 해제 번호</div><div class="code" style="margin-top:8px">${SY.code}</div><p class="small" style="text-align:center;margin:4px 0 0">이번 호출에서 1회만 사용 · 10분 후 만료</p></div>`;
@@ -252,8 +253,8 @@ function storyEndHTML() {
 function render(){let h='';
  if(st==='reg')h=`<div class="card" style="text-align:center"><div class="pill">QR 참여 · 역할 무작위 배정</div><h2 style="margin-top:12px;font-size:26px">${RN()}</h2><div style="font-size:17px;font-weight:900;color:var(--teal)">${RD()}</div>
  <p class="small" style="margin-top:12px">심정지 신고가 들어오고 구급차가 늦을 것으로 예측되면, 가까운 시민응답자에게 호출이 갑니다. 이 휴대폰은 <b>${RN()}</b>로 참여합니다.</p></div>
- <div class="card"><label class="ck" style="margin-top:0"><input type="checkbox" id="c2" checked> 시연 참여에 동의합니다 <span class="small">(이름ㆍ실제 위치는 받지 않으며, 화면상 가상 위치를 씁니다)</span></label>
- <button class="btn red" id="reg">참여 시작 (소리 켜짐)</button></div>`;
+ <div class="card"><button class="btn red" id="reg" style="font-size:24px;padding:22px 12px">▶ 가상 상황 시작 (1분)</button>
+ <p class="small" style="text-align:center;margin:8px 0 0">소리가 켜집니다 · 누르면 시연 참여에 동의한 것으로 봅니다<br>(이름ㆍ실제 위치는 받지 않고, 화면상 가상 위치를 씁니다)</p></div>`;
  if(st==='standby')h=`<div class="card standby"><div style="font-size:15px"><span class="dot"></span><b>대기 중</b></div><h2 style="margin-top:10px">${RN()}</h2><div style="font-weight:900;color:var(--teal)">${RD()}</div>
  <p class="small">호출이 오면 소리와 진동으로 알려 드립니다.</p>${auto?`<div style="font-size:15px;margin-top:10px">⏱ <b id="cdv">${cdn}</b>초 후 가상 상황이 시작됩니다</div>`:`<p class="small"><b>발표자 상황실의 호출을 기다리는 중</b></p>`}</div>
  <div class="card"><button class="btn ghost" id="now">지금 바로 가상 상황 보기</button><button class="btn ghost" id="wait" style="font-size:14px;padding:10px">${auto?'가상 상황 끄고 상황실 호출 기다리기':'가상 상황 자동 시작 다시 켜기'}</button><button class="btn ghost" id="swap" style="font-size:14px;padding:10px">역할 바꾸기 (${me.role===1?'시민응답자2 · AED':'시민응답자1 · CPR'})</button></div>`;
@@ -277,8 +278,8 @@ function render(){let h='';
  if(st==='storyend'){const g=(i,fn)=>{const e=document.getElementById(i);if(e)e.onclick=fn};g('again',()=>startStory());g('swap2',()=>{me.role=me.role===1?2:1;W('role',me.role);me.name=RN()+'-'+me.id.slice(0,2).toUpperCase();W('name',me.name);pub({t:'join',id:me.id,name:me.name,role:me.role});startStory()});
   g('back',()=>{st='standby';auto=false;SY=null;render()});return}
  const on=(i,f)=>{const e=document.getElementById(i);if(e)e.onclick=f};
- if(st==='reg'){const c2=document.getElementById('c2'),b=document.getElementById('reg');c2.onchange=()=>b.disabled=!c2.checked;
-  b.onclick=()=>{unlock();tone(880,.12,.2);me.name=RN()+'-'+me.id.slice(0,2).toUpperCase();W('name',me.name);pub({t:'join',id:me.id,name:me.name,role:me.role});st='standby';startCd();render()}}
+ if(st==='reg'){const b=document.getElementById('reg');
+  b.onclick=()=>{unlock();tone(880,.12,.2);me.name=RN()+'-'+me.id.slice(0,2).toUpperCase();W('name',me.name);pub({t:'join',id:me.id,name:me.name,role:me.role});st='standby';startStory()}}
  if(st==='standby'){on('now',()=>{stopCd();startStory()});on('wait',()=>{auto=!auto;auto?startCd():stopCd();render()});on('swap',()=>{me.role=me.role===1?2:1;W('role',me.role);me.name=RN()+'-'+me.id.slice(0,2).toUpperCase();W('name',me.name);pub({t:'join',id:me.id,name:me.name,role:me.role});render()})}
  on('acc',()=>{unlock();sirenOff();if(local){assign=me.role===2?{role:'aed',code:String(1000+Math.floor(Math.random()*9000)),aedName:'마을회관 AED',toAed:150,toPt:110}:{role:'cpr'};st='role';render();return}
   pub({t:'accept',callId:call.callId,id:me.id,name:me.name});st='waitassign';render();
