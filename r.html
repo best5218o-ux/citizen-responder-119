@@ -38,6 +38,26 @@ label.ck input{width:22px;height:22px;flex:none;margin-top:1px}
 .done{background:var(--teal-l);border-radius:16px;padding:16px;line-height:1.9;font-size:15px}
 .net{font-size:12px;color:var(--gray);text-align:center}
 .pill{display:inline-block;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:700;background:var(--red-l);color:var(--red)}
+.sc{padding:14px}
+.clock{display:flex;align-items:baseline;gap:8px;margin:10px 0 6px}.clock b#clk{font-size:40px;font-weight:900;color:var(--navy);font-variant-numeric:tabular-nums}
+.clock .eta{margin-left:auto;font-size:13px;color:var(--red);font-weight:700}.clock .eta b{font-size:18px}
+.sbar{height:6px;background:#E6EAF0;border-radius:4px;overflow:hidden;margin-bottom:10px}.sbar i{display:block;height:100%;width:0;background:var(--teal)}
+#map{width:100%;height:auto;display:block;border-radius:12px;margin-bottom:10px}
+.pt{fill:#D93B2B;animation:bl 0.8s infinite}.pt.ok{fill:#137C7C;animation:none}
+.pn{background:var(--bg);border-radius:14px;padding:14px;line-height:1.55}.pn.ai{background:#FFF4F2}
+.gauge{height:12px;background:#E6EAF0;border-radius:8px;overflow:hidden;margin-top:8px}.gauge i{display:block;height:100%;background:var(--red);animation:gg 1.6s ease-out}
+@keyframes gg{from{width:0}}
+.steps{margin:6px 0 0;padding-left:20px;line-height:1.8}
+.feedh{margin:12px 0 4px;font-weight:900;color:var(--navy);font-size:14px}
+.feed{max-height:230px;overflow:auto;display:flex;flex-direction:column;gap:6px}
+.ev{display:grid;grid-template-columns:44px 22px 1fr;gap:4px;align-items:start;font-size:14px;padding:6px 8px;border-radius:10px;background:var(--bg)}
+.ev time{font-weight:900;color:var(--teal);font-variant-numeric:tabular-nums}.ev p{margin:0;line-height:1.45}
+.ev.new{background:#FFF4D6;animation:fl 1s}@keyframes fl{from{background:#FFE08A}}
+.cmp{margin-top:12px}.cmp .lab{font-weight:900;font-size:14px;margin-top:8px}
+.track{position:relative;height:16px;background:#E6EAF0;border-radius:8px;margin:6px 0 2px}
+.track .seg{position:absolute;top:0;height:100%;background:var(--teal);border-radius:8px}.track .seg.weak{background:#9FD3CF}
+.track .mk{position:absolute;top:-4px;width:6px;height:24px;margin-left:-3px;background:#F2A007;border-radius:3px}.track .mk.red{background:var(--red)}
+.big2{font-size:22px;font-weight:900;color:var(--navy);margin:12px 0 4px;text-align:center}.big2 b{color:var(--red)}
 </style>
 </head>
 <body>
@@ -65,8 +85,8 @@ function sirenOff(){if(siren)clearInterval(siren);siren=null;try{navigator.vibra
 let metro=null;function metroOn(){metroOff();metro=setInterval(()=>tone(1200,.04,.3),545)}function metroOff(){if(metro)clearInterval(metro);metro=null}
 // ---- messages
 function onMsg(m){
- if(m.t==='clear'){if(me.name&&st!=='reg'){pub({t:'join',id:me.id,name:me.name,role:me.role});st='standby';call=null;assign=null;sirenOff();metroOff();render()}return}
- if(m.t==='reset'){if(st!=='reg'){st='standby';call=null;assign=null;sirenOff();metroOff();render()}return}
+ if(m.t==='clear'){if(me.name&&st!=='reg'){pub({t:'join',id:me.id,name:me.name,role:me.role});if(st==='story'||st==='storyend')return;st='standby';call=null;assign=null;sirenOff();metroOff();render()}return}
+ if(m.t==='reset'){if(st!=='reg'&&st!=='story'&&st!=='storyend'){st='standby';call=null;assign=null;sirenOff();metroOff();render()}return}
  if(m.t==='whois'){if(me.name&&st!=='reg')pub({t:'join',id:me.id,name:me.name,role:me.role});return}
  if(m.t==='call'&&st==='standby'&&m.targets&&m.targets.includes(me.id)){stopCd();call=m;local=false;st='alert';sirenOn();render();return}
  if(m.t==='assign'&&call&&m.callId===call.callId&&m.id===me.id){assign=m;st=m.role==='spare'?'spare':'role';render();return}
@@ -74,10 +94,160 @@ function onMsg(m){
  if(m.t==='cancel'&&call&&m.callId===call.callId&&st==='alert'){sirenOff();st='standby';call=null;render()}
 }
 // ---- countdown
-function startCd(){stopCd();if(!auto)return;cdn=8;cd=setInterval(()=>{cdn--;const e=document.getElementById('cdv');if(e)e.textContent=cdn;if(cdn<=0){stopCd();if(st==='standby')soloCall()}},1000)}
+function startCd(){stopCd();if(!auto)return;cdn=5;cd=setInterval(()=>{cdn--;const e=document.getElementById('cdv');if(e)e.textContent=cdn;if(cdn<=0){stopCd();if(st==='standby')startStory()}},1000)}
 function stopCd(){if(cd)clearInterval(cd);cd=null}
 // ---- local solo demo
 function soloCall(){unlock();local=true;call={callId:'L'+Date.now(),dist:{[me.id]:240},scenario:'충북 농촌 · 심야 (혼자 체험)',prob:95};st='alert';sirenOn();render()}
+// ===== 가상 상황극 (보고서 Ⅲ장 설계 장면 기반) =====
+// 시간 단위: 신고 후 초(sim). 모든 위치·사람은 가상.
+let SY = null;
+const fmt = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const AMB = 780; // 구급대 도착 13:00 (인접 센터 9.5km, 관할 구급차 타 현장)
+function storyPlan(role) {
+  const r1 = role === 1;
+  const T = r1 ? { cprArr: 190, aedAt: 160, aedArr: 250, shock: 270 } : { cprArr: 150, aedAt: 140, aedArr: 240, shock: 260 };
+  const segs = [
+    { s0: 0, s1: 30, ms: 4200, ph: 'call' },
+    { s0: 30, s1: 45, ms: 3800, ph: 'call' },
+    { s0: 45, s1: 55, ms: 5200, ph: 'ai' },
+    { alert: true, at: 55 },
+    { s0: 55, s1: 70, ms: 2600, ph: 'assign' },
+    r1 ? { s0: 70, s1: T.cprArr, ms: 8000, ph: 'move' } : { s0: 70, s1: T.aedAt, ms: 5500, ph: 'aedget' },
+    r1 ? { s0: T.cprArr, s1: T.aedArr, ms: 6500, ph: 'cpr' } : { s0: T.aedAt, s1: T.aedArr, ms: 6000, ph: 'move' },
+    { s0: T.aedArr, s1: T.shock + 10, ms: 6500, ph: 'aed' },
+    { s0: T.shock + 10, s1: AMB, ms: 9000, ph: 'hold' },
+    { s0: AMB, s1: AMB + 15, ms: 3500, ph: 'handoff' },
+  ];
+  const ev = [
+    [0, '🏠', '밤 11:40 — 78세 남성이 거실에서 쓰러짐. 76세 배우자가 119에 신고'],
+    [30, '📞', '상황실: 심정지 의심 판정 · 배우자에게 영상통화로 가슴압박 지도 시작'],
+    [45, '🚑', '관할 구급차는 다른 현장 출동 중 → 인접 센터 구급차 출발 (9.5km)'],
+    [52, '🤖', 'AI 예측: 6분 안에 도착하지 못할 확률 95% → 주변 시민응답자 호출'],
+    [55, '📲', r1 ? '호출 → 나(시민응답자1, 240m) · 시민응답자2(이웃, 250m)' : '호출 → 나(시민응답자2, 250m) · 시민응답자1(이웃 의용소방대원, 240m)'],
+    [62, '✅', r1 ? '수락 → 나: 현장 직행·가슴압박 / 응답자2: 마을회관 AED 확보' : '수락 → 나: 마을회관 AED 확보 / 응답자1: 현장 직행·가슴압박'],
+    [120, '😮‍💨', '배우자 가슴압박 1분째 — 힘이 빠지고 있음 (상황실이 응답자 도착 예정 안내)'],
+    r1 ? [T.aedAt, '🔓', '응답자2 마을회관 AED 확보 (일회용 해제번호)'] : [T.aedAt, '🔓', '나: 마을회관 잠금 보관함 해제 → AED 확보'],
+    r1 ? [T.cprArr, '💪', '나 도착 — 배우자와 교대, 가슴압박 시작'] : [T.cprArr, '💪', '응답자1 도착 — 배우자와 교대, 가슴압박 시작'],
+    [T.aedArr, '⚡', (r1 ? '응답자2' : '나') + ' AED 도착 — 패드 부착 · 심전도 분석'],
+    [T.shock, '⚡', '제세동 1회 시행 → 바로 가슴압박 재개'],
+    [420, '🔁', '응답자 2명이 2분마다 교대하며 가슴압박 유지 · 영상통화 지도 계속'],
+    [720, '🚑', '구급차 1km 전 — 상황실이 현장 위치·AED 사용 사실 전달'],
+    [AMB, '🚑', '구급대 도착 → 인계 · 전문 소생술 시작'],
+    [AMB + 10, '🔒', '응답자 복귀 · 위치정보 파기 · 내일 안부 연락 예약'],
+  ];
+  return { T, segs, ev };
+}
+function startStory() {
+  unlock(); stopCd(); sirenOff(); metroOff(); local = true; call = null; assign = null;
+  const p = storyPlan(me.role);
+  SY = { ...p, i: 0, t: 0, segStart: performance.now(), speed: 1, shown: 0, ph: '', acc: false, alertAt: 0, code: String(1000 + Math.floor(Math.random() * 9000)), done: false };
+  st = 'story'; render(); requestAnimationFrame(tickStory);
+}
+function tickStory(now) {
+  if (st !== 'story' || !SY) return;
+  const seg = SY.segs[SY.i];
+  if (!seg) { endStory(); return; }
+  if (seg.alert) {
+    if (!SY.alertAt) { SY.alertAt = now; SY.t = seg.at; setPanel('alert'); sirenOn(); }
+    const left = Math.max(0, 15 - Math.floor((now - SY.alertAt) / 1000));
+    const e = document.getElementById('autoacc'); if (e) e.textContent = left;
+    if (SY.acc || left <= 0) { sirenOff(); SY.i++; SY.segStart = now; }
+  } else {
+    const f = Math.min(1, (now - SY.segStart) * SY.speed / seg.ms);
+    SY.t = seg.s0 + (seg.s1 - seg.s0) * f;
+    if (SY.ph !== seg.ph) setPanel(seg.ph);
+    if (f >= 1) { SY.i++; SY.segStart = now; }
+  }
+  drawStory();
+  requestAnimationFrame(tickStory);
+}
+function lerp(a, b, f) { f = Math.max(0, Math.min(1, f)); return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; }
+const P = { H: [214, 112], A: [272, 58], C0: [146, 168], D0: [156, 50], R0: [214, 196] };
+function drawStory() {
+  const t = SY.t, T = SY.T;
+  const clk = document.getElementById('clk'); if (clk) clk.textContent = fmt(t);
+  const eta = document.getElementById('eta'); if (eta) eta.textContent = t >= AMB ? '도착' : fmt(AMB - t);
+  const eta2 = document.getElementById('eta2'); if (eta2) eta2.textContent = fmt(AMB - t);
+  const bar = document.getElementById('sbar'); if (bar) bar.style.width = Math.min(100, t / (AMB + 15) * 100) + '%';
+  // 응답자 위치
+  const cpr = lerp(P.C0, P.H, (t - 70) / (T.cprArr - 70));
+  let aed = t < T.aedAt ? lerp(P.D0, P.A, (t - 70) / (T.aedAt - 70)) : lerp(P.A, P.H, (t - T.aedAt) / (T.aedArr - T.aedAt));
+  const setPos = (id, xy) => { const e = document.getElementById(id); if (e) e.setAttribute('transform', `translate(${xy[0].toFixed(1)},${xy[1].toFixed(1)})`); };
+  setPos('mC', t >= T.cprArr ? [P.H[0] - 16, P.H[1] + 8] : cpr);
+  setPos('mD', t >= T.aedArr ? [P.H[0] + 16, P.H[1] + 8] : aed);
+  const remain = Math.max(0, 9.5 * (1 - (t - 45) / (AMB - 45)));
+  const amb = document.getElementById('mAmb'), ambt = document.getElementById('ambkm');
+  if (amb) { const near = t > AMB - 40; amb.style.display = near ? '' : 'none'; if (near) amb.setAttribute('transform', `translate(${(lerp([-20, 196], P.R0, (t - (AMB - 40)) / 40)[0]).toFixed(1)},${t >= AMB ? 150 : 196})`); }
+  if (ambt) ambt.textContent = t < 45 ? '구급차 배정 전' : (t >= AMB ? '구급차 도착' : `🚑 구급차 ${remain.toFixed(1)}km`);
+  const aedBox = document.getElementById('mA'); if (aedBox) aedBox.setAttribute('opacity', t >= T.aedAt ? .35 : 1);
+  const pt = document.getElementById('mPt'); if (pt) pt.setAttribute('class', t >= T.cprArr ? 'pt ok' : 'pt');
+  // 사건 기록
+  const feed = document.getElementById('feed');
+  if (feed) {
+    let n = SY.ev.filter(e => e[0] <= t).length;
+    if (n !== SY.shown) {
+      SY.shown = n;
+      feed.innerHTML = SY.ev.slice(0, n).reverse().map((e, k) => `<div class="ev${k === 0 ? ' new' : ''}"><time>${fmt(e[0])}</time><span>${e[1]}</span><p>${esc(e[2])}</p></div>`).join('');
+      if (n && navigator.vibrate) try { navigator.vibrate(30) } catch (x) { }
+    }
+  }
+}
+function setPanel(ph) {
+  SY.ph = ph; const el = document.getElementById('panel'); if (!el) return; const r1 = me.role === 1, T = SY.T;
+  metroOff();
+  let h = '';
+  if (ph === 'call') h = `<div class="pn"><b>119 상황실이 신고를 받고 있습니다</b><p class="small">배우자(76세)는 상황실의 영상통화 지도를 받으며 가슴압박을 시작합니다.</p></div>`;
+  if (ph === 'ai') h = `<div class="pn ai"><b>🤖 AI 도착지연 예측</b><div class="gauge"><i style="width:95%"></i></div><p style="margin:6px 0 0"><b style="color:var(--red);font-size:22px">95%</b> 6분 안에 도착하지 못할 확률</p><p class="small">관할 구급차 다른 현장 · 인접 센터 9.5km · 심야 농촌 → 기준(50%) 초과 → <b>시민응답자 호출</b></p></div>`;
+  if (ph === 'alert') h = `<div class="alert"><div style="font-size:15px">🚨 심정지 의심 신고</div><div class="big">내 위치에서 약 ${r1 ? 240 : 250}m</div><div style="font-size:14px">구급차 도착 예상 약 12분 · 6분 내 미도착 확률 95%</div></div>
+    <button class="btn red" id="sacc">수락 — 출동합니다</button><button class="btn ghost" id="sdec" style="font-size:15px;padding:11px">이번에는 어렵습니다</button><p class="small" style="text-align:center"><b id="autoacc">15</b>초 뒤 자동으로 수락하고 계속 진행합니다(체험)</p>`;
+  if (ph === 'assign') h = `<div class="role"><div class="k">수락 완료 — 당신의 역할</div><div class="v">${r1 ? '현장 직행 → 가슴압박' : '마을회관 AED 확보 → 전달'}</div><p class="small" style="margin:6px 0 0">${r1 ? '다른 응답자가 AED를 가져옵니다' : '이웃 의용소방대원이 먼저 가슴압박을 시작합니다'}</p></div>`;
+  if (ph === 'move') h = `<div class="role"><div class="k">이동 중</div><div class="v">${r1 ? '환자 집으로 240m' : 'AED 들고 환자 집으로 110m'}</div><p class="small" style="margin:6px 0 0">지도에서 내 위치(링 표시)가 움직입니다 · 상황실이 현관 위치를 안내합니다</p></div>`;
+  if (ph === 'aedget') h = `<div class="role"><div class="k">마을회관 AED 잠금 보관함</div><div class="v">일회용 해제 번호</div><div class="code" style="margin-top:8px">${SY.code}</div><p class="small" style="text-align:center;margin:4px 0 0">이번 호출에서 1회만 사용 · 10분 후 만료</p></div>`;
+  if (ph === 'cpr') { h = `<div class="pn" style="text-align:center"><b>가슴압박 — 박자에 맞춰</b><div class="beat go" style="width:96px;height:96px;font-size:24px">110</div><p class="small">가슴 중앙 · 5cm 깊이 · 분당 100~120회 · AED가 오는 중</p></div>`; metroOn(); }
+  if (ph === 'aed') h = `<div class="pn"><b>⚡ AED 도착</b><ol class="steps"><li>전원 켜기 · 패드 부착</li><li>심전도 분석 — 모두 떨어지세요</li><li>제세동 1회 → 바로 가슴압박 재개</li></ol></div>`;
+  if (ph === 'hold') { h = `<div class="pn" style="text-align:center"><b>구급대가 올 때까지 가슴압박 유지</b><div class="beat go" style="width:80px;height:80px;font-size:20px">110</div><p class="small">응답자 2명이 2분마다 교대 · 남은 시간 <b id="eta2"></b></p></div>`; metroOn(); }
+  if (ph === 'handoff') h = `<div class="pn"><b>🚑 구급대 도착 — 인계</b><p class="small">구급대가 전문 소생술을 이어받습니다. 응답자는 안전하게 복귀합니다.</p></div>`;
+  el.innerHTML = h;
+  const a = document.getElementById('sacc'); if (a) a.onclick = () => { unlock(); SY.acc = true; };
+  const d = document.getElementById('sdec'); if (d) d.onclick = () => { sirenOff(); el.innerHTML = `<div class="pn"><b>거절했습니다 — 괜찮습니다</b><p class="small">호출은 다음 응답자에게 넘어갑니다. 체험을 위해 수락한 경우로 계속 보여 드립니다.</p></div>`; setTimeout(() => { if (SY) SY.acc = true; }, 2500); };
+}
+function endStory() {
+  metroOff(); sirenOff(); const T = SY.T, r1 = me.role === 1;
+  const cprStart = Math.min(T.cprArr, 999), aedT = T.aedArr, gain = AMB - aedT;
+  st = 'storyend'; SY.res = { cprStart, aedT, shock: T.shock, gain }; render();
+}
+function storyHTML() {
+  return `<div class="card sc"><div style="display:flex;justify-content:space-between;align-items:center"><span class="pill">가상 상황</span><span class="small">충북 농촌 마을 · 심야</span></div>
+  <div class="clock"><span>신고 후</span><b id="clk">0:00</b><span class="eta">구급대 도착까지 <b id="eta">13:00</b></span></div><div class="sbar"><i id="sbar"></i></div>
+  <svg id="map" viewBox="0 0 320 210" role="img" aria-label="가상 지도">
+   <rect x="0" y="0" width="320" height="210" rx="12" fill="#EEF3EA"/>
+   <path d="M0 196 H320 M214 196 V0 M0 120 H320" stroke="#fff" stroke-width="10"/>
+   <circle cx="214" cy="112" r="96" fill="none" stroke="#137C7C" stroke-dasharray="5 5" opacity=".6"/><text x="300" y="20" font-size="10" fill="#137C7C" text-anchor="end">호출 반경</text>
+   <g id="mA" transform="translate(272,58)"><rect x="-12" y="-10" width="24" height="20" rx="4" fill="#F2A007"/><text y="4" font-size="11" text-anchor="middle" fill="#fff" font-weight="900">AED</text><text y="24" font-size="10" text-anchor="middle" fill="#333">마을회관</text></g>
+   <g transform="translate(214,112)"><path d="M-14 0 L0 -13 L14 0 V13 H-14Z" fill="#fff" stroke="#0F2A4A" stroke-width="2"/><circle id="mPt" class="pt" r="5" cy="3"/><text y="28" font-size="10" text-anchor="middle" fill="#333">환자 집</text></g>
+   <g id="mC" transform="translate(146,168)"><circle r="9" fill="#137C7C"/><text y="4" font-size="10" text-anchor="middle" fill="#fff" font-weight="900">1</text>${me.role === 1 ? '<circle r="15" fill="none" stroke="#D93B2B" stroke-width="3"/>' : ''}</g>
+   <g id="mD" transform="translate(156,50)"><circle r="9" fill="#0F2A4A"/><text y="4" font-size="10" text-anchor="middle" fill="#fff" font-weight="900">2</text>${me.role === 2 ? '<circle r="15" fill="none" stroke="#D93B2B" stroke-width="3"/>' : ''}</g>
+   <g id="mAmb" style="display:none"><rect x="-14" y="-8" width="28" height="16" rx="3" fill="#fff" stroke="#D93B2B" stroke-width="2"/><text y="4" font-size="9" text-anchor="middle" fill="#D93B2B" font-weight="900">119</text></g>
+   <text id="ambkm" x="8" y="20" font-size="12" font-weight="900" fill="#D93B2B"></text>
+  </svg>
+  <div class="small" style="margin:4px 2px 8px"><b style="color:#137C7C">●1</b> 가슴압박 응답자 · <b style="color:#0F2A4A">●2</b> AED 응답자 · <b style="color:#D93B2B">◯</b> 나 · 점선 = 호출 반경</div>
+  <div id="panel"></div>
+  <div class="feedh">사건 기록 <span class="small">(최신이 위)</span></div><div id="feed" class="feed"></div>
+  <div style="display:flex;gap:8px;margin-top:6px"><button class="btn ghost" id="sfast" style="font-size:14px;padding:10px;margin:0">빠르게 ▶▶</button><button class="btn ghost" id="srst" style="font-size:14px;padding:10px;margin:0">처음부터</button></div></div>`;
+}
+function storyEndHTML() {
+  const R = SY.res, W = s => (s / AMB * 100).toFixed(1) + '%';
+  return `<div class="card"><span class="pill">가상 상황 결과</span><h2 style="margin-top:10px">구급차를 기다린 13분, 그 사이에 일어난 일</h2>
+   <div class="cmp"><div class="lab">시민응답자 없이</div><div class="track"><i class="seg weak" style="left:${W(30)};width:calc(100% - ${W(30)})"></i><i class="mk red" style="left:100%"></i></div>
+   <p class="small">고령 배우자 혼자 영상통화 지도로 가슴압박 · AED는 구급대와 함께 <b>13:00</b></p>
+   <div class="lab">시민응답자 호출</div><div class="track"><i class="seg weak" style="left:${W(30)};width:${W(R.cprStart - 30)}"></i><i class="seg" style="left:${W(R.cprStart)};width:calc(100% - ${W(R.cprStart)})"></i><i class="mk" style="left:${W(R.aedT)}"></i></div>
+   <p class="small">숙련 가슴압박 <b>${fmt(R.cprStart)}</b> · AED 부착 <b>${fmt(R.aedT)}</b> · 제세동 <b>${fmt(R.shock)}</b></p></div>
+   <div class="big2">AED가 약 <b>${Math.floor(R.gain / 60)}분 ${R.gain % 60 ? (R.gain % 60) + '초' : ''}</b> 빨리 도착</div>
+   <p class="small">구급차가 늦을 것으로 AI가 예측한 신고에서만 이웃을 부르기 때문에, 구급대가 오기 전 공백을 메울 수 있습니다.<br>※ 가상 상황입니다. 시간은 보고서의 설계 장면을 바탕으로 한 예시입니다.</p></div>
+   <div class="done">✓ 위치정보 파기 완료<br>✓ 선의의 응급의료 면책 안내 (「응급의료법」 제5조의2)<br>✓ 응답자 상해보험 적용 대상<br>✓ 내일 안부 연락이 예약되었습니다</div>
+   <button class="btn red" id="again">다시 보기</button><button class="btn ghost" id="swap2">다른 역할로 보기 (${me.role === 1 ? '시민응답자2 · AED' : '시민응답자1 · CPR'})</button><button class="btn ghost" id="back">상황실 호출 기다리기 (실시간 시연)</button>`;
+}
+
 // ---- render
 function render(){let h='';
  if(st==='reg')h=`<div class="card" style="text-align:center"><div class="pill">QR 참여 · 역할 무작위 배정</div><h2 style="margin-top:12px;font-size:26px">${RN()}</h2><div style="font-size:17px;font-weight:900;color:var(--teal)">${RD()}</div>
@@ -85,8 +255,8 @@ function render(){let h='';
  <div class="card"><label class="ck" style="margin-top:0"><input type="checkbox" id="c2" checked> 시연 참여에 동의합니다 <span class="small">(이름ㆍ실제 위치는 받지 않으며, 화면상 가상 위치를 씁니다)</span></label>
  <button class="btn red" id="reg">참여 시작 (소리 켜짐)</button></div>`;
  if(st==='standby')h=`<div class="card standby"><div style="font-size:15px"><span class="dot"></span><b>대기 중</b></div><h2 style="margin-top:10px">${RN()}</h2><div style="font-weight:900;color:var(--teal)">${RD()}</div>
- <p class="small">호출이 오면 소리와 진동으로 알려 드립니다.</p>${auto?`<div style="font-size:15px;margin-top:10px">⏱ <b id="cdv">${cdn}</b>초 후 가상 신고가 들어옵니다</div>`:`<p class="small"><b>발표자 상황실의 호출을 기다리는 중</b></p>`}</div>
- <div class="card"><button class="btn ghost" id="now">지금 바로 체험 시작</button><button class="btn ghost" id="wait" style="font-size:14px;padding:10px">${auto?'자동 체험 멈추고 상황실 호출 기다리기':'자동 체험 다시 켜기'}</button><button class="btn ghost" id="swap" style="font-size:14px;padding:10px">역할 바꾸기 (${me.role===1?'시민응답자2 · AED':'시민응답자1 · CPR'})</button></div>`;
+ <p class="small">호출이 오면 소리와 진동으로 알려 드립니다.</p>${auto?`<div style="font-size:15px;margin-top:10px">⏱ <b id="cdv">${cdn}</b>초 후 가상 상황이 시작됩니다</div>`:`<p class="small"><b>발표자 상황실의 호출을 기다리는 중</b></p>`}</div>
+ <div class="card"><button class="btn ghost" id="now">지금 바로 가상 상황 보기</button><button class="btn ghost" id="wait" style="font-size:14px;padding:10px">${auto?'가상 상황 끄고 상황실 호출 기다리기':'가상 상황 자동 시작 다시 켜기'}</button><button class="btn ghost" id="swap" style="font-size:14px;padding:10px">역할 바꾸기 (${me.role===1?'시민응답자2 · AED':'시민응답자1 · CPR'})</button></div>`;
  if(st==='alert'){const d=(call.dist&&call.dist[me.id])||240;h=`<div class="alert"><div style="font-size:15px">🚨 심정지 의심 신고</div><div class="big">내 위치에서 약 ${d}m</div><div style="font-size:14px">구급차 6분 내 미도착 확률 ${call.prob||'–'}% · ${esc(call.scenario||'')}</div></div>
  <p class="small" style="text-align:center">응답할 수 있으면 수락해 주세요. 위험하거나 어려우면 거절해도 괜찮습니다.</p><button class="btn red" id="acc">수락 — 출동합니다</button><button class="btn ghost" id="dec">이번에는 어렵습니다</button>`}
  if(st==='waitassign')h=`<div class="card standby"><span class="dot"></span><b>수락 완료 — 역할 배정 중…</b></div>`;
@@ -98,11 +268,18 @@ function render(){let h='';
  if(st==='spare')h=`<div class="card"><h2>고맙습니다</h2><p>이미 충분한 응답자가 출동했습니다. 대기 상태로 돌아갑니다.</p><button class="btn ghost" id="back">확인</button></div>`;
  if(st==='declined')h=`<div class="card"><h2>거절되었습니다</h2><p>다음 응답자에게 호출이 넘어갔습니다. 부담 갖지 않으셔도 됩니다.</p><button class="btn ghost" id="back">대기로 돌아가기</button></div>`;
  if(st==='done')h=`<div class="card"><h2>인계 완료 — 고맙습니다</h2><p>구급대에 환자를 인계했습니다. 안전하게 복귀하세요.</p></div><div class="done">✓ 위치정보 파기 완료<br>✓ 선의의 응급의료 면책 안내 (「응급의료법」 제5조의2)<br>✓ 응답자 상해보험 적용 대상<br>✓ 내일 안부 연락이 예약되었습니다</div><button class="btn red" id="again">다시 체험하기</button><button class="btn ghost" id="psy">지금 상담 연결하기</button><button class="btn ghost" id="back">상황실 호출 기다리기</button>`;
+ if(st==='story')h=storyHTML();
+ if(st==='storyend')h=storyEndHTML();
  app.innerHTML=h;
+ if(st==='story'){const ph=SY.ph;SY.ph='';setPanel(ph||'call');SY.shown=-1;drawStory();
+  const f=document.getElementById('sfast');if(f)f.onclick=()=>{const now=performance.now(),o=SY.speed,n=o===1?3:1;SY.segStart=now-(now-SY.segStart)*o/n;SY.speed=n;f.textContent=n===1?'빠르게 ▶▶':'보통 속도 ▶';};
+  const r=document.getElementById('srst');if(r)r.onclick=()=>startStory();}
+ if(st==='storyend'){const g=(i,fn)=>{const e=document.getElementById(i);if(e)e.onclick=fn};g('again',()=>startStory());g('swap2',()=>{me.role=me.role===1?2:1;W('role',me.role);me.name=RN()+'-'+me.id.slice(0,2).toUpperCase();W('name',me.name);pub({t:'join',id:me.id,name:me.name,role:me.role});startStory()});
+  g('back',()=>{st='standby';auto=false;SY=null;render()});return}
  const on=(i,f)=>{const e=document.getElementById(i);if(e)e.onclick=f};
  if(st==='reg'){const c2=document.getElementById('c2'),b=document.getElementById('reg');c2.onchange=()=>b.disabled=!c2.checked;
   b.onclick=()=>{unlock();tone(880,.12,.2);me.name=RN()+'-'+me.id.slice(0,2).toUpperCase();W('name',me.name);pub({t:'join',id:me.id,name:me.name,role:me.role});st='standby';startCd();render()}}
- if(st==='standby'){on('now',()=>{stopCd();soloCall()});on('wait',()=>{auto=!auto;auto?startCd():stopCd();render()});on('swap',()=>{me.role=me.role===1?2:1;W('role',me.role);me.name=RN()+'-'+me.id.slice(0,2).toUpperCase();W('name',me.name);pub({t:'join',id:me.id,name:me.name,role:me.role});render()})}
+ if(st==='standby'){on('now',()=>{stopCd();startStory()});on('wait',()=>{auto=!auto;auto?startCd():stopCd();render()});on('swap',()=>{me.role=me.role===1?2:1;W('role',me.role);me.name=RN()+'-'+me.id.slice(0,2).toUpperCase();W('name',me.name);pub({t:'join',id:me.id,name:me.name,role:me.role});render()})}
  on('acc',()=>{unlock();sirenOff();if(local){assign=me.role===2?{role:'aed',code:String(1000+Math.floor(Math.random()*9000)),aedName:'마을회관 AED',toAed:150,toPt:110}:{role:'cpr'};st='role';render();return}
   pub({t:'accept',callId:call.callId,id:me.id,name:me.name});st='waitassign';render();
   const cid=call.callId;setTimeout(()=>{if(st==='waitassign'&&call&&call.callId===cid){assign=me.role===2?{role:'aed',code:String(1000+Math.floor(Math.random()*9000)),aedName:'마을회관 AED',toAed:150,toPt:110}:{role:'cpr'};st='role';render()}},8000)});
