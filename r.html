@@ -249,7 +249,7 @@ function storyHTML() {
 }
 function storyEndHTML() {
   const R = SY.res, W = s => (s / AMB * 100).toFixed(1) + '%';
-  return `<div class="card"><span class="pill">가상 상황 결과</span><h2 style="margin-top:10px">구급차를 기다린 13분, 그 사이에 일어난 일</h2>
+  return `<div class="card"><span class="pill">가상 상황 결과</span><h2 style="margin-top:10px">구급차를 기다린 13분 동안</h2>
    <div class="cmp"><div class="lab">시민응답자 없이</div><div class="track"><i class="seg weak" style="left:${W(30)};width:calc(100% - ${W(30)})"></i><i class="mk red" style="left:100%"></i></div>
    <p class="small">고령 배우자 혼자 영상통화 지도로 가슴압박 · AED는 구급대와 함께 <b>13:00</b></p>
    <div class="lab">시민응답자 호출</div><div class="track"><i class="seg weak" style="left:${W(30)};width:${W(R.cprStart - 30)}"></i><i class="seg" style="left:${W(R.cprStart)};width:calc(100% - ${W(R.cprStart)})"></i><i class="mk" style="left:${W(R.aedT)}"></i></div>
@@ -257,7 +257,7 @@ function storyEndHTML() {
    <div class="big2">AED가 약 <b>${Math.floor(R.gain / 60)}분 ${R.gain % 60 ? (R.gain % 60) + '초' : ''}</b> 빨리 도착</div>
    <p class="small">구급차가 늦을 것으로 AI가 예측한 신고에서만 이웃을 부르기 때문에, 구급대가 오기 전 공백을 메울 수 있습니다.<br>※ 가상 상황입니다. 시간은 보고서의 설계 장면을 바탕으로 한 예시입니다.</p></div>
    <div class="done">✓ 위치정보 파기 완료<br>✓ 선의의 응급의료 면책 안내 (「응급의료법」 제5조의2)<br>✓ 응답자 상해보험 적용 대상<br>✓ 내일 안부 연락이 예약되었습니다</div>
-   <button class="btn ghost" id="again" style="font-size:15px;padding:12px">처음부터 다시 보기</button><a class="btn" href="index.html?stay=1" style="background:#0F2A4A;color:#fff;text-align:center;text-decoration:none;box-sizing:border-box">다음 → 119 상황실에서 직접 판정해 보기</a><button class="btn ghost" id="swap2" style="font-size:15px;padding:12px">${me.role === 1 ? 'AED 역할로 다시 보기' : '가슴압박 역할로 다시 보기'}</button><button class="btn ghost" id="back" style="font-size:15px;padding:12px">실시간 호출 기다리기</button>`;
+   <a class="btn" href="index.html?stay=1" style="background:#0F2A4A;color:#fff;text-align:center;text-decoration:none;box-sizing:border-box">다음 → 상황실에서 직접 판정해 보기</a><button class="btn ghost" id="again" style="font-size:15px;padding:12px">처음부터 다시 보기</button><button class="btn ghost" id="swap2" style="font-size:15px;padding:12px">${me.role === 1 ? 'AED 역할로 다시 보기' : '가슴압박 역할로 다시 보기'}</button><button class="btn ghost" id="back" style="font-size:15px;padding:12px">실시간 호출 기다리기</button>`;
 }
 
 // ---- render
