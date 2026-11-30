@@ -182,7 +182,7 @@ function drawStory() {
   if (ambt) ambt.textContent = t < 45 ? '구급차 배정 전' : (t >= AMB ? '구급차 도착' : `🚑 구급차 ${remain.toFixed(1)}km`);
   const aedBox = document.getElementById('mA'); if (aedBox) aedBox.setAttribute('opacity', t >= T.aedAt ? .35 : 1);
   const pt = document.getElementById('mPt'); if (pt) pt.setAttribute('class', t >= T.cprArr ? 'pt ok' : 'pt');
-  // 사건 기록
+  // 진행 기록
   const feed = document.getElementById('feed');
   if (feed) {
     let n = SY.ev.filter(e => e[0] <= t).length;
@@ -233,7 +233,7 @@ function storyHTML() {
   </svg>
   <div class="small" style="margin:4px 2px 8px"><b style="color:#137C7C">●1</b> 가슴압박 응답자 · <b style="color:#0F2A4A">●2</b> AED 응답자 · <b style="color:#D93B2B">◯</b> 나 · 점선 = 호출 반경</div>
   <div id="panel"></div>
-  <div class="feedh">사건 기록 <span class="small">(최신이 위)</span></div><div id="feed" class="feed"></div>
+  <div class="feedh">진행 기록 <span class="small">(최신이 위)</span></div><div id="feed" class="feed"></div>
   <div style="display:flex;gap:8px;margin-top:6px"><button class="btn ghost" id="sfast" style="font-size:14px;padding:10px;margin:0">빠르게 ▶▶</button><button class="btn ghost" id="srst" style="font-size:14px;padding:10px;margin:0">처음부터</button></div></div>`;
 }
 function storyEndHTML() {
