@@ -1,7 +1,6 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<script>(function(){try{var q=new URLSearchParams(location.search);if(q.has('stay'))return;var m=matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<760;if(m)location.replace('r.html'+(q.get('room')?'?room='+encodeURIComponent(q.get('room')):''))}catch(e){}})();</script>
 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -97,7 +96,7 @@ footer{max-width:1280px;margin:0 auto;padding:0 18px 24px;font-size:12px;color:v
     <button onclick="location.href='live.html'" style="background:#D93B2B;border-color:#D93B2B;color:#fff">④ 실시간 시연 (여러 휴대폰)</button>
   </nav>
 </header>
-<a id="joinbar" href="r.html" style="display:block;margin:12px 12px 0;padding:16px 18px;border-radius:14px;background:#D93B2B;color:#fff;text-decoration:none;font-weight:900;font-size:19px;line-height:1.35;box-shadow:0 4px 14px rgba(217,59,43,.35)">📱 시민응답자로 참여하기 →<span style="display:block;font-weight:500;font-size:14px;opacity:.95">누르면 1분짜리 가상 심정지 신고가 내 휴대폰에서 진행됩니다</span></a>
+<a id="joinbar" href="r.html?go=1" style="display:block;margin:12px 12px 0;padding:16px 18px;border-radius:14px;background:#D93B2B;color:#fff;text-decoration:none;font-weight:900;font-size:19px;line-height:1.35;box-shadow:0 4px 14px rgba(217,59,43,.35)">📱 시민응답자로 참여하기 →<span style="display:block;font-weight:500;font-size:14px;opacity:.95">누르면 바로 1분짜리 가상 심정지 신고가 내 휴대폰에서 시작됩니다 (소리 켜짐)</span></a>
 <main>
 <div class="qrhint" id="qrhint"><b>QR로 오셨군요.</b> 위의 <b>① 119 상황실 · ② 시민응답자 앱 · ③ 구급 공백 대시보드</b>를 차례로 눌러 직접 확인해 보세요. ①에서 시나리오를 고르고 「AI 판정 및 호출」을 누르면 작동합니다.</div>
 <!-- ① 상황실 -->

@@ -292,7 +292,9 @@ function render(){let h='';
  on('again',()=>{metroOff();call=null;assign=null;st='standby';auto=true;startCd();render()});
 }
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
-connect();if(me.name){pub({t:'join',id:me.id,name:me.name,role:me.role});startCd()}render();
+connect();document.addEventListener('pointerdown',unlock,{passive:true});
+if(q.get('go')==='1'){try{history.replaceState(null,'',location.pathname+(q.get('room')?'?room='+encodeURIComponent(q.get('room')):''))}catch(e){}unlock();if(!me.name){me.name=RN()+'-'+me.id.slice(0,2).toUpperCase();W('name',me.name)}pub({t:'join',id:me.id,name:me.name,role:me.role});st='standby';startStory()}
+else{if(me.name){pub({t:'join',id:me.id,name:me.name,role:me.role});startCd()}render();}
 </script>
 </body>
 </html>
