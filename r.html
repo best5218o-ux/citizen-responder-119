@@ -230,7 +230,7 @@ function endStory() {
 function storyHTML() {
   return `<div class="card sc"><div style="display:flex;justify-content:space-between;align-items:center"><span class="pill">가상 상황</span><span class="small">충북 농촌 마을 · 심야 <button id="vbtn" class="vbtn">${VOICE.on?'🔊 해설 켬':'🔇 해설 끔'}</button></span></div>
   <div id="cap" class="cap"></div>
-  <div class="clock"><span>신고 후</span><b id="clk">0:00</b><span class="eta">구급대 도착까지 <b id="eta">13:00</b></span></div><div class="sbar"><i id="sbar"></i></div>
+  <div class="clock"><span style="white-space:nowrap">신고 후</span><b id="clk">0:00</b><span class="eta">구급대 도착까지 <b id="eta">13:00</b></span></div><div class="sbar"><i id="sbar"></i></div>
   <svg id="map" viewBox="0 0 320 210" role="img" aria-label="가상 지도">
    <rect x="0" y="0" width="320" height="210" rx="12" fill="#EEF3EA"/>
    <path d="M0 196 H320 M214 196 V0 M0 120 H320" stroke="#fff" stroke-width="10"/>
@@ -257,7 +257,7 @@ function storyEndHTML() {
    <div class="big2">AED가 약 <b>${Math.floor(R.gain / 60)}분 ${R.gain % 60 ? (R.gain % 60) + '초' : ''}</b> 빨리 도착</div>
    <p class="small">구급차가 늦을 것으로 AI가 예측한 신고에서만 이웃을 부르기 때문에, 구급대가 오기 전 공백을 메울 수 있습니다.<br>※ 가상 상황입니다. 시간은 보고서의 설계 장면을 바탕으로 한 예시입니다.</p></div>
    <div class="done">✓ 위치정보 파기 완료<br>✓ 선의의 응급의료 면책 안내 (「응급의료법」 제5조의2)<br>✓ 응답자 상해보험 적용 대상<br>✓ 내일 안부 연락이 예약되었습니다</div>
-   <button class="btn red" id="again">다시 보기</button><button class="btn ghost" id="swap2">다른 역할로 보기 (${me.role === 1 ? '시민응답자2 · AED' : '시민응답자1 · CPR'})</button><button class="btn ghost" id="back">상황실 호출 기다리기 (실시간 시연)</button>`;
+   <button class="btn ghost" id="again" style="font-size:15px;padding:12px">처음부터 다시 보기</button><a class="btn" href="index.html?stay=1" style="background:#0F2A4A;color:#fff;text-align:center;text-decoration:none;box-sizing:border-box">다음 → 119 상황실에서 직접 판정해 보기</a><button class="btn ghost" id="swap2" style="font-size:15px;padding:12px">${me.role === 1 ? 'AED 역할로 다시 보기' : '가슴압박 역할로 다시 보기'}</button><button class="btn ghost" id="back" style="font-size:15px;padding:12px">실시간 호출 기다리기</button>`;
 }
 
 // ---- render
