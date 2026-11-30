@@ -58,6 +58,9 @@ label.ck input{width:22px;height:22px;flex:none;margin-top:1px}
 .track .seg{position:absolute;top:0;height:100%;background:var(--teal);border-radius:8px}.track .seg.weak{background:#9FD3CF}
 .track .mk{position:absolute;top:-4px;width:6px;height:24px;margin-left:-3px;background:#F2A007;border-radius:3px}.track .mk.red{background:var(--red)}
 .big2{font-size:22px;font-weight:900;color:var(--navy);margin:12px 0 4px;text-align:center}.big2 b{color:var(--red)}
+.sc .pill{white-space:nowrap}.cap{background:#0F2A4A;color:#fff;border-radius:14px;padding:12px 14px;margin:10px 0 4px;font-size:19px;font-weight:900;line-height:1.4;min-height:58px;display:flex;gap:10px;align-items:flex-start}
+.cap span{flex:none;color:#FF8A7A;font-size:22px;line-height:1.2}.cap.in{animation:capin .45s ease}@keyframes capin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.vbtn{border:1px solid #ccd;background:#fff;border-radius:999px;font-size:12px;padding:3px 8px;margin-left:4px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -104,21 +107,26 @@ function soloCall(){unlock();local=true;call={callId:'L'+Date.now(),dist:{[me.id
 let SY = null;
 const fmt = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const AMB = 780; // 구급대 도착 13:00 (인접 센터 9.5km, 관할 구급차 타 현장)
+const VOICE = { on: true, ok: 'speechSynthesis' in window, v: null };
+function pickVoice() { try { const vs = speechSynthesis.getVoices(); VOICE.v = vs.find(v => /ko/i.test(v.lang)) || null; if (!VOICE.v) VOICE.ok = false; } catch (e) { VOICE.ok = false } }
+if (VOICE.ok) { pickVoice(); try { speechSynthesis.onvoiceschanged = () => { VOICE.ok = true; pickVoice() } } catch (e) {} }
+function say(t) { if (!VOICE.on || !VOICE.ok || !VOICE.v) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.voice = VOICE.v; u.lang = VOICE.v.lang; u.rate = 1.25; speechSynthesis.speak(u) } catch (e) {} }
+function showCap(t, n) { const e = document.getElementById('cap'); if (!e) return; e.innerHTML = `<span>${n}</span>${t}`; e.classList.remove('in'); void e.offsetWidth; e.classList.add('in'); say(t) }
 function storyPlan(role) {
   const r1 = role === 1;
   const T = r1 ? { cprArr: 190, aedAt: 160, aedArr: 250, shock: 270 } : { cprArr: 150, aedAt: 140, aedArr: 240, shock: 260 };
   const segs = [
-    { s0: 0, s1: 30, ms: 4200, ph: 'call' },
-    { s0: 30, s1: 45, ms: 3800, ph: 'call' },
-    { s0: 45, s1: 55, ms: 5200, ph: 'ai' },
-    { alert: true, at: 55 },
-    { s0: 55, s1: 70, ms: 2600, ph: 'assign' },
-    r1 ? { s0: 70, s1: T.cprArr, ms: 8000, ph: 'move' } : { s0: 70, s1: T.aedAt, ms: 5500, ph: 'aedget' },
-    r1 ? { s0: T.cprArr, s1: T.aedArr, ms: 6500, ph: 'cpr' } : { s0: T.aedAt, s1: T.aedArr, ms: 6000, ph: 'move' },
-    { s0: T.aedArr, s1: T.shock + 10, ms: 6500, ph: 'aed' },
-    { s0: T.shock + 10, s1: AMB, ms: 9000, ph: 'hold' },
-    { s0: AMB, s1: AMB + 15, ms: 3500, ph: 'handoff' },
+    { s0: 0, s1: 45, ms: 3200, ph: 'call', cap: '밤 11시 40분, 78세 남성이 쓰러졌습니다. 아내가 119에 신고합니다' },
+    { s0: 45, s1: 55, ms: 3200, ph: 'ai', cap: '관할 구급차는 다른 현장에. AI 판단 — 6분 안에 못 옵니다' },
+    { alert: true, at: 55, cap: '그래서 119가 근처에 있는 당신을 부릅니다' },
+    { s0: 55, s1: 70, ms: 1800, ph: 'assign', cap: r1 ? '당신은 가슴압박, 이웃은 AED를 맡습니다' : '당신은 AED, 이웃은 가슴압박을 맡습니다' },
+    r1 ? { s0: 70, s1: T.cprArr, ms: 3000, ph: 'move', cap: '240m를 달려갑니다. 구급차는 아직 9km 밖' } : { s0: 70, s1: T.aedAt, ms: 3000, ph: 'aedget', cap: '마을회관 AED 보관함, 119가 보낸 일회용 번호로 엽니다' },
+    r1 ? { s0: T.cprArr, s1: T.aedArr, ms: 2800, ph: 'cpr', cap: '지친 아내와 교대, 가슴압박을 시작합니다' } : { s0: T.aedAt, s1: T.aedArr, ms: 2600, ph: 'move', cap: 'AED를 들고 환자 집으로 달려갑니다' },
+    { s0: T.aedArr, s1: T.shock + 10, ms: 3000, ph: 'aed', cap: 'AED 도착, 제세동 1회 — 구급차보다 9분 빨랐습니다' },
+    { s0: T.shock + 10, s1: AMB, ms: 2600, ph: 'hold', cap: '구급대가 올 때까지 두 사람이 교대로 가슴압박' },
+    { s0: AMB, s1: AMB + 15, ms: 2600, ph: 'handoff', cap: '신고 13분, 구급대 도착·인계. 위치정보는 바로 파기합니다' },
   ];
+  segs.forEach(g => { if (g.cap && VOICE.on && VOICE.ok && g.ms) g.ms = Math.max(g.ms, g.cap.length * 105 + 300); });
   const ev = [
     [0, '🏠', '밤 11:40 — 78세 남성이 거실에서 쓰러짐. 76세 배우자가 119에 신고'],
     [30, '📞', '상황실: 심정지 의심 판정 · 배우자에게 영상통화로 가슴압박 지도 시작'],
@@ -148,9 +156,10 @@ function tickStory(now) {
   if (st !== 'story' || !SY) return;
   const seg = SY.segs[SY.i];
   if (!seg) { endStory(); return; }
+  if (SY.capI !== SY.i && seg.cap) { SY.capI = SY.i; showCap(seg.cap, '①②③④⑤⑥⑦⑧⑨'[SY.i] || ''); }
   if (seg.alert) {
     if (!SY.alertAt) { SY.alertAt = now; SY.t = seg.at; setPanel('alert'); sirenOn(); }
-    const left = Math.max(0, 5 - Math.floor((now - SY.alertAt) / 1000));
+    const left = Math.max(0, 4 - Math.floor((now - SY.alertAt) / 1000));
     const e = document.getElementById('autoacc'); if (e) e.textContent = left;
     if (SY.acc || left <= 0) { sirenOff(); SY.i++; SY.segStart = now; }
   } else {
@@ -188,7 +197,7 @@ function drawStory() {
     let n = SY.ev.filter(e => e[0] <= t).length;
     if (n !== SY.shown) {
       SY.shown = n;
-      feed.innerHTML = SY.ev.slice(0, n).reverse().map((e, k) => `<div class="ev${k === 0 ? ' new' : ''}"><time>${fmt(e[0])}</time><span>${e[1]}</span><p>${esc(e[2])}</p></div>`).join('');
+      feed.innerHTML = SY.ev.slice(0, n).reverse().slice(0, 3).map((e, k) => `<div class="ev${k === 0 ? ' new' : ''}"><time>${fmt(e[0])}</time><span>${e[1]}</span><p>${esc(e[2])}</p></div>`).join('');
       if (n && navigator.vibrate) try { navigator.vibrate(30) } catch (x) { }
     }
   }
@@ -200,7 +209,7 @@ function setPanel(ph) {
   if (ph === 'call') h = `<div class="pn"><b>119 상황실이 신고를 받고 있습니다</b><p class="small">배우자(76세)는 상황실의 영상통화 지도를 받으며 가슴압박을 시작합니다.</p></div>`;
   if (ph === 'ai') h = `<div class="pn ai"><b>🤖 AI 도착지연 예측</b><div class="gauge"><i style="width:95%"></i></div><p style="margin:6px 0 0"><b style="color:var(--red);font-size:22px">95%</b> 6분 안에 도착하지 못할 확률</p><p class="small">관할 구급차 다른 현장 · 인접 센터 9.5km · 심야 농촌 → 기준(50%) 초과 → <b>시민응답자 호출</b></p></div>`;
   if (ph === 'alert') h = `<div class="alert"><div style="font-size:15px">🚨 심정지 의심 신고</div><div class="big">내 위치에서 약 ${r1 ? 240 : 250}m</div><div style="font-size:14px">구급차 도착 예상 약 12분 · 6분 내 미도착 확률 95%</div></div>
-    <button class="btn red" id="sacc">수락 — 출동합니다</button><button class="btn ghost" id="sdec" style="font-size:15px;padding:11px">이번에는 어렵습니다</button><p class="small" style="text-align:center"><b id="autoacc">5</b>초 뒤 자동으로 수락하고 계속 진행합니다(체험)</p>`;
+    <button class="btn red" id="sacc">수락 — 출동합니다</button><button class="btn ghost" id="sdec" style="font-size:15px;padding:11px">이번에는 어렵습니다</button><p class="small" style="text-align:center"><b id="autoacc">4</b>초 뒤 자동으로 수락하고 계속 진행합니다(체험)</p>`;
   if (ph === 'assign') h = `<div class="role"><div class="k">수락 완료 — 당신의 역할</div><div class="v">${r1 ? '현장 직행 → 가슴압박' : '마을회관 AED 확보 → 전달'}</div><p class="small" style="margin:6px 0 0">${r1 ? '다른 응답자가 AED를 가져옵니다' : '이웃 의용소방대원이 먼저 가슴압박을 시작합니다'}</p></div>`;
   if (ph === 'move') h = `<div class="role"><div class="k">이동 중</div><div class="v">${r1 ? '환자 집으로 240m' : 'AED 들고 환자 집으로 110m'}</div><p class="small" style="margin:6px 0 0">지도에서 내 위치(링 표시)가 움직입니다 · 상황실이 현관 위치를 안내합니다</p></div>`;
   if (ph === 'aedget') h = `<div class="role"><div class="k">마을회관 AED 잠금 보관함</div><div class="v">일회용 해제 번호</div><div class="code" style="margin-top:8px">${SY.code}</div><p class="small" style="text-align:center;margin:4px 0 0">이번 호출에서 1회만 사용 · 10분 후 만료</p></div>`;
@@ -218,7 +227,8 @@ function endStory() {
   st = 'storyend'; SY.res = { cprStart, aedT, shock: T.shock, gain }; render();
 }
 function storyHTML() {
-  return `<div class="card sc"><div style="display:flex;justify-content:space-between;align-items:center"><span class="pill">가상 상황</span><span class="small">충북 농촌 마을 · 심야</span></div>
+  return `<div class="card sc"><div style="display:flex;justify-content:space-between;align-items:center"><span class="pill">가상 상황</span><span class="small">충북 농촌 마을 · 심야 <button id="vbtn" class="vbtn">${VOICE.on?'🔊 해설 켬':'🔇 해설 끔'}</button></span></div>
+  <div id="cap" class="cap"></div>
   <div class="clock"><span>신고 후</span><b id="clk">0:00</b><span class="eta">구급대 도착까지 <b id="eta">13:00</b></span></div><div class="sbar"><i id="sbar"></i></div>
   <svg id="map" viewBox="0 0 320 210" role="img" aria-label="가상 지도">
    <rect x="0" y="0" width="320" height="210" rx="12" fill="#EEF3EA"/>
@@ -272,7 +282,7 @@ function render(){let h='';
  if(st==='story')h=storyHTML();
  if(st==='storyend')h=storyEndHTML();
  app.innerHTML=h;
- if(st==='story'){const ph=SY.ph;SY.ph='';setPanel(ph||'call');SY.shown=-1;drawStory();
+ if(st==='story'){const ph=SY.ph;SY.ph='';setPanel(ph||'call');SY.shown=-1;drawStory();{const sg=SY.segs[SY.i],ce=document.getElementById('cap');if(sg&&sg.cap&&ce){ce.innerHTML=`<span>${'①②③④⑤⑥⑦⑧⑨'[SY.i]||''}</span>${sg.cap}`}const vb=document.getElementById('vbtn');if(vb)vb.onclick=()=>{VOICE.on=!VOICE.on;try{speechSynthesis.cancel()}catch(e){}vb.textContent=VOICE.on?'🔊 해설 켬':'🔇 해설 끔'}}
   const f=document.getElementById('sfast');if(f)f.onclick=()=>{const now=performance.now(),o=SY.speed,n=o===1?3:1;SY.segStart=now-(now-SY.segStart)*o/n;SY.speed=n;f.textContent=n===1?'빠르게 ▶▶':'보통 속도 ▶';};
   const r=document.getElementById('srst');if(r)r.onclick=()=>startStory();}
  if(st==='storyend'){const g=(i,fn)=>{const e=document.getElementById(i);if(e)e.onclick=fn};g('again',()=>startStory());g('swap2',()=>{me.role=me.role===1?2:1;W('role',me.role);me.name=RN()+'-'+me.id.slice(0,2).toUpperCase();W('name',me.name);pub({t:'join',id:me.id,name:me.name,role:me.role});startStory()});
