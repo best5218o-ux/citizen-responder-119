@@ -117,20 +117,20 @@ footer{max-width:1280px;margin:0 auto;padding:0 18px 24px;font-size:12px;color:v
       <div style="margin-top:16px"><button class="btn red" id="run" style="width:100%">AI 판정 및 호출</button></div>
     </div>
     <div class="card">
-      <h2>현장 반경 500m — 응답자ㆍAED 배정</h2>
+      <h2 id="maptitle">현장 — 응답자ㆍAED 배정</h2>
       <div class="mapwrap"><svg id="map" viewBox="0 0 640 430" width="100%"></svg></div>
       <div class="legend">
         <span style="--c:#D93B2B">환자(신고 위치)</span><span style="--c:#137C7C">등록 응답자(동의자)</span>
-        <span style="--c:#E8A33D">AED 거점</span><span style="--c:#0F2A4A">구급차 접근 방향</span>
+        <span style="--c:#E8A33D">AED (사용 가능)</span><span style="--c:#B7BDC6">사용 불가ㆍ응답 없음</span><span style="--c:#0F2A4A">구급차 접근 방향</span>
       </div>
     </div>
     <div class="card">
       <h2>AI 도착지연 예측</h2>
       <div class="gauge"><div class="num" id="pnum">–</div><div style="flex:1"><div style="font-size:13px;color:var(--gray)">6분 내 미도착 확률</div><div class="bar"><i id="pbar" style="width:0"></i></div></div></div>
-      <div id="decision" class="decision no" style="display:none"></div>
+      <div style="font-size:12.5px;font-weight:700;color:var(--navy);margin-top:10px">구급차 거리에 따른 지연 확률 (실데이터 모델)</div><div id="curve"></div><div id="decision" class="decision no" style="display:none"></div>
       <ul class="reasons" id="reasons"></ul>
       <h2 style="margin-top:16px">처리 경과</h2>
-      <ul class="timeline" id="tl"></ul>
+      <ul class="timeline" id="tl"></ul><div id="cmp"></div>
       <div class="note">예측 모델: 소방청 「전국 구급 현황」(소방안전 빅데이터 플랫폼) 2025년 1월 초 출동 12,336건으로 학습한 로지스틱 회귀. 입력: 시도ㆍ도시/농촌ㆍ시간대ㆍ현장 거리. 검증 AUC <b id="auc"></b>. 호출 기준: 확률 50% 이상 또는 관할 출동 중ㆍ고층 접촉 지연.</div>
     </div>
   </div>
@@ -210,63 +210,121 @@ function predict(s,ur,tb,km){let z=MODEL.intercept;const c=MODEL.coef;z+=(c['sid
 const sidoSel=$('#sido');MODEL.sidos.filter(s=>s!=='미상').forEach(s=>{const o=document.createElement('option');o.textContent=s;sidoSel.appendChild(o)});
 const km=$('#km');const kmv=()=>$('#kmv').textContent=km.value+' km';km.oninput=()=>{kmv();preview()};
 ['#sido','#ur','#tb','#busy','#high'].forEach(i=>$(i).onchange=preview);
-const PRE=[
- {t:'A. 충북 농촌 · 심야',d:'70대 남성 자택 · 관할 구급차 타 현장 출동 중',s:'충청북도',ur:'농촌',tb:'심야(0-5시)',km:9.5,busy:true,high:false},
- {t:'B. 인천 도시 · 저녁',d:'고층 아파트 22층 · 구급차 3km',s:'인천광역시',ur:'도시',tb:'저녁(18-23시)',km:3,busy:false,high:true},
- {t:'C. 경남 도시 · 오후',d:'상가 1층 · 구급차 1.5km (신속 도착)',s:'경상남도',ur:'도시',tb:'오후(12-17시)',km:1.5,busy:false,high:false}];
-const pw=$('#presets');PRE.forEach((p,i)=>{const b=document.createElement('button');b.innerHTML=`<b>${p.t}</b><span>${p.d}</span>`;b.onclick=()=>setPre(i);pw.appendChild(b)});
-function setPre(i){const p=PRE[i];pw.querySelectorAll('button').forEach((b,j)=>b.classList.toggle('on',i===j));sidoSel.value=p.s;$('#ur').value=p.ur;$('#tb').value=p.tb;km.value=p.km;$('#busy').checked=p.busy;$('#high').checked=p.high;kmv();preview();resetRun();}
 function preview(){const p=predict(sidoSel.value,$('#ur').value,$('#tb').value,+km.value);$('#pnum').textContent=Math.round(p*100)+'%';$('#pnum').style.color=p>=.5?'var(--red)':'var(--teal)';$('#pbar').style.width=(p*100)+'%';$('#pbar').style.background=p>=.5?'var(--red)':'var(--teal)';return p;}
-// ---------- schematic map
 const NS='http://www.w3.org/2000/svg';const map=$('#map');
-const H={x:320,y:215};const R=[{x:250,y:150,n:'응답자 1'},{x:420,y:120,n:'응답자 2'},{x:200,y:300,n:'응답자 3'},{x:470,y:300,n:'응답자 4'},{x:360,y:350,n:'응답자 5'},{x:120,y:190,n:'응답자 6'}];
-const A=[{x:395,y:240,n:'마을회관 AED'},{x:170,y:120,n:'게이트볼장 AED'}];
 function el(t,a,p){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);(p||map).appendChild(e);return e}
-function draw(){map.innerHTML='';
- el('rect',{x:0,y:0,width:640,height:430,fill:'#EAF1EC'});
- // roads
- el('path',{d:'M0,250 C150,240 250,230 320,215 S520,170 640,160',stroke:'#fff',fill:'none','stroke-width':14});
- el('path',{d:'M320,215 L330,430',stroke:'#fff',fill:'none','stroke-width':10});
- el('path',{d:'M160,0 C180,120 200,200 170,430',stroke:'#fff',fill:'none','stroke-width':8});
- for(let i=0;i<14;i++){const x=40+(i*47)%580,y=40+((i*97)%360);if(Math.hypot(x-H.x,y-H.y)<40)continue;el('rect',{x,y,width:22,height:16,rx:3,fill:'#D3DDD6'})}
- el('circle',{cx:H.x,cy:H.y,r:190,fill:'rgba(19,124,124,.06)',stroke:'#137C7C','stroke-dasharray':'6 6','stroke-width':1.5});
- el('text',{x:H.x+130,y:H.y-150,fill:'#137C7C','font-size':13,'font-weight':700}).textContent='반경 500m';
- // ambulance arrow
- el('path',{d:'M640,160 L600,166',stroke:'#0F2A4A','stroke-width':5,'marker-end':'url(#ar)'});
+const PRE=[
+ {t:'A. 충북 농촌 · 심야',d:'70대 남성 자택 · 관할 구급차 타 현장 출동 중 → 인접 센터 9.5km',s:'충청북도',ur:'농촌',tb:'심야(0-5시)',km:9.5,busy:true,high:false,L:'A'},
+ {t:'B. 인천 도시 · 저녁',d:'아파트 103동 22층 · 구급차 3km · 엘리베이터로 환자 접촉 지연',s:'인천광역시',ur:'도시',tb:'저녁(18-23시)',km:3,busy:false,high:true,L:'B'},
+ {t:'C. 경남 도시 · 오후',d:'상가 1층 · 구급차 1.5km — 구급차가 먼저 닿는 현장',s:'경상남도',ur:'도시',tb:'오후(12-17시)',km:1.5,busy:false,high:false,L:'C'}];
+// 장면별 지도·응답자·AED (위치는 가상, 거리는 m)
+const LAY={
+ A:{title:'농촌 마을 — 호출 반경 1km (농촌은 반경 확대)',mpp:1000/190,radius:'호출 반경 1km',ambFrom:'인접 센터 구급차',contact:0,
+  H:{x:320,y:215,n:'환자 자택'},
+  R:[{x:280,y:196,n:'의용소방대원',who:'이웃 · 의용소방대'},{x:372,y:160,n:'이웃 주민',who:'적십자 CPR 수료'},{x:150,y:310,n:'면사무소 직원',who:'심야 — 응답 없음',noans:true}],
+  A:[{x:392,y:205,n:'마을회관 AED',st:'lock'},{x:196,y:128,n:'게이트볼장 AED',st:'night'}],
+  scene:'rural'},
+ B:{title:'아파트 단지 — 호출 반경 500m',mpp:500/190,radius:'호출 반경 500m',ambFrom:'관할 구급차',contact:180,
+  H:{x:320,y:205,n:'103동 22층'},
+  R:[{x:338,y:180,n:'같은 동 주민',who:'18층 · CPR 수료',sec:70},{x:205,y:330,n:'관리사무소 직원',who:'야간 근무 · CPR 수료'},{x:470,y:120,n:'이웃 동 주민',who:'CPR 수료'}],
+  A:[{x:232,y:338,n:'관리사무소 AED',st:'24h'},{x:470,y:318,n:'어린이집 AED',st:'night'}],
+  scene:'apt'},
+ C:{title:'도심 상가 — 호출 반경 500m',mpp:500/190,radius:'호출 반경 500m',ambFrom:'관할 구급차',contact:0,
+  H:{x:320,y:215,n:'상가 1층'},
+  R:[{x:190,y:95,n:'응답자',who:'CPR 수료'},{x:470,y:300,n:'응답자',who:'CPR 수료'},{x:150,y:270,n:'응답자',who:'CPR 수료'}],
+  A:[{x:400,y:150,n:'지하철역 AED',st:'24h'}],
+  scene:'city'}};
+let LK='A';
+const pw=$('#presets');PRE.forEach((p,i)=>{const b=document.createElement('button');b.innerHTML=`<b>${p.t}</b><span>${p.d}</span>`;b.onclick=()=>setPre(i);pw.appendChild(b)});
+function setPre(i){const p=PRE[i];LK=p.L;pw.querySelectorAll('button').forEach((b,j)=>b.classList.toggle('on',i===j));sidoSel.value=p.s;$('#ur').value=p.ur;$('#tb').value=p.tb;km.value=p.km;$('#busy').checked=p.busy;$('#high').checked=p.high;kmv();preview();resetRun();}
+const night=()=>['심야(0-5시)','저녁(18-23시)'].includes($('#tb').value);
+function aedOK(a){return !(a.st==='night'&&night())}
+function aedLabel(a){if(!aedOK(a))return '야간 사용 불가 — 제외';return a.st==='lock'?'잠금 보관함 → 일회용 번호':a.st==='24h'?'24시간 사용 가능':''}
+// ---------- 거리별 확률 곡선 (현재 시도·도농·시간대)
+function curve(){const s=sidoSel.value,ur=$('#ur').value,tb=$('#tb').value,cur=+km.value;const W=300,Hh=120,x=k=>28+(k-0.5)/(24.5)*(W-36),y=p=>Hh-18-p*(Hh-30);
+ let d='',th=null,prev=null;for(let k=0.5;k<=25.001;k+=0.25){const p=predict(s,ur,tb,k);d+=(d?'L':'M')+x(k).toFixed(1)+','+y(p).toFixed(1);if(prev!==null&&prev<.5&&p>=.5&&th===null)th=k;prev=p}
+ if(predict(s,ur,tb,0.5)>=.5)th=0.5;
+ const pc=predict(s,ur,tb,cur);
+ let h=`<svg viewBox="0 0 ${W} ${Hh}" width="100%"><rect x="0" y="0" width="${W}" height="${Hh}" fill="#F7F9FB" rx="8"/>`;
+ h+=`<line x1="28" x2="${W-8}" y1="${y(.5)}" y2="${y(.5)}" stroke="#D93B2B" stroke-dasharray="4 4"/><text x="${W-10}" y="${y(.5)-4}" text-anchor="end" font-size="10" fill="#D93B2B">호출 기준 50%</text>`;
+ if(th!==null)h+=`<line x1="${x(th)}" x2="${x(th)}" y1="12" y2="${Hh-18}" stroke="#D93B2B" stroke-width="1" opacity=".5"/>`;
+ h+=`<path d="${d}" fill="none" stroke="#0F2A4A" stroke-width="2.5"/><circle cx="${x(cur)}" cy="${y(pc)}" r="6" fill="${pc>=.5?'#D93B2B':'#137C7C'}" stroke="#fff" stroke-width="2"/>`;
+ h+=`<text x="28" y="${Hh-4}" font-size="10" fill="#5B6573">0.5km</text><text x="${W-8}" y="${Hh-4}" font-size="10" fill="#5B6573" text-anchor="end">25km</text><text x="${x(cur)}" y="${Math.max(12,y(pc)-10)}" font-size="10.5" font-weight="700" text-anchor="middle" fill="#0F2A4A">지금 ${cur}km</text></svg>`;
+ const t=th===null?'이 조건에서는 25km까지 확률이 50%를 넘지 않습니다 — 거리만으로는 호출하지 않고, 관할 출동 중ㆍ고층이면 호출합니다.':th<=0.5?'이 조건에서는 거리와 상관없이 지연 확률이 50%를 넘습니다.':`이 시도ㆍ지역ㆍ시간대에서는 구급차가 <b>약 ${th.toFixed(1)}km</b>보다 멀면 호출합니다.`;
+ $('#curve').innerHTML=h+`<div style="font-size:12.5px;color:#5B6573;margin-top:4px">${t} <span style="color:#137C7C">시도ㆍ시간대ㆍ거리를 바꿔 보세요.</span></div>`;}
+const _pv=preview;preview=function(){const p=_pv();curve();return p};
+// ---------- 지도
+function draw(){const L=LAY[LK];map.innerHTML='';$('#maptitle').textContent=L.title;
+ const bg={rural:'#EEF3E4',apt:'#ECEFF3',city:'#EEEFF2'}[L.scene];el('rect',{x:0,y:0,width:640,height:430,fill:bg});
+ if(L.scene==='rural'){[[20,20,170,110],[430,250,190,160],[30,320,140,95],[470,20,150,90]].forEach(r=>{el('rect',{x:r[0],y:r[1],width:r[2],height:r[3],rx:6,fill:'#DCE8C8'});for(let k=r[1]+10;k<r[1]+r[3];k+=12)el('line',{x1:r[0]+6,x2:r[0]+r[2]-6,y1:k,y2:k,stroke:'#CBDAB1','stroke-width':2})});
+  el('path',{d:'M0,250 C150,240 250,230 320,215 S520,170 640,160',stroke:'#fff',fill:'none','stroke-width':12});
+  el('path',{d:'M320,215 C330,300 300,360 330,430',stroke:'#fff',fill:'none','stroke-width':7});
+  [[300,240],[350,240],[260,225],[355,190],[290,160],[410,230]].forEach(p=>el('rect',{x:p[0],y:p[1],width:18,height:14,rx:3,fill:'#D3D9CC'}));}
+ if(L.scene==='apt'){el('path',{d:'M0,395 H640',stroke:'#fff','stroke-width':16});el('path',{d:'M120,395 V60 H560 V395',stroke:'#fff',fill:'none','stroke-width':9});
+  [[150,80,'101동'],[250,80,'102동'],[290,170,'103동'],[420,80,'104동'],[160,200,'105동'],[420,200,'106동']].forEach(b=>{el('rect',{x:b[0],y:b[1],width:62,height:70,rx:4,fill:b[2]==='103동'?'#C9D3E0':'#D7DDE5',stroke:'#B8C3D1'});el('text',{x:b[0]+31,y:b[1]+66,'text-anchor':'middle','font-size':11,fill:'#5B6573'}).textContent=b[2]});
+  el('rect',{x:185,y:318,width:80,height:30,rx:4,fill:'#D7DDE5'});el('text',{x:225,y:313,'text-anchor':'middle','font-size':10,fill:'#5B6573'}).textContent='관리사무소';
+  el('rect',{x:440,y:300,width:70,height:30,rx:4,fill:'#D7DDE5'});el('text',{x:475,y:295,'text-anchor':'middle','font-size':10,fill:'#5B6573'}).textContent='어린이집';
+  el('rect',{x:540,y:380,width:40,height:30,fill:'#fff',stroke:'#B8C3D1'});el('text',{x:560,y:376,'text-anchor':'middle','font-size':10,fill:'#5B6573'}).textContent='정문';}
+ if(L.scene==='city'){for(let r=0;r<3;r++)for(let c=0;c<6;c++){const x=20+c*105,y=20+r*140;if(Math.abs(x+40-320)<60&&Math.abs(y+40-215)<60)continue;el('rect',{x,y,width:85,height:95,rx:4,fill:'#DADDE3'})}
+  el('path',{d:'M0,215 H640 M320,0 V430',stroke:'#fff','stroke-width':16});el('rect',{x:380,y:130,width:44,height:24,rx:4,fill:'#C9D3E0'});el('text',{x:402,y:125,'text-anchor':'middle','font-size':10,fill:'#5B6573'}).textContent='지하철역';}
+ el('circle',{cx:L.H.x,cy:L.H.y,r:190,fill:'rgba(19,124,124,.05)',stroke:'#137C7C','stroke-dasharray':'6 6','stroke-width':1.5});
+ el('text',{x:L.H.x+120,y:L.H.y-160,fill:'#137C7C','font-size':13,'font-weight':700}).textContent=L.radius;
  const defs=el('defs',{});const m=el('marker',{id:'ar',markerWidth:8,markerHeight:8,refX:4,refY:4,orient:'auto'},defs);el('path',{d:'M0,0 L8,4 L0,8 Z',fill:'#0F2A4A'},m);
- const amb=el('g',{id:'amb'});el('rect',{x:560,y:120,width:64,height:28,rx:6,fill:'#0F2A4A'},amb);const at=el('text',{x:592,y:139,'text-anchor':'middle',fill:'#fff','font-size':12,'font-weight':700},amb);at.textContent='구급차';
- A.forEach(a=>{el('rect',{x:a.x-11,y:a.y-11,width:22,height:22,rx:5,fill:'#E8A33D'});el('text',{x:a.x,y:a.y+5,'text-anchor':'middle',fill:'#fff','font-size':13,'font-weight':900}).textContent='+';el('text',{x:a.x,y:a.y+28,'text-anchor':'middle',fill:'#7A5413','font-size':11,'font-weight':700}).textContent=a.n});
- R.forEach((r,i)=>{const g=el('g',{id:'r'+i});el('circle',{cx:r.x,cy:r.y,r:10,fill:'#137C7C',stroke:'#fff','stroke-width':2},g);el('text',{x:r.x,y:r.y-15,'text-anchor':'middle',fill:'#137C7C','font-size':11,'font-weight':700},g).textContent=r.n});
- el('circle',{cx:H.x,cy:H.y,r:14,fill:'#D93B2B',stroke:'#fff','stroke-width':3});
- el('text',{x:H.x,y:H.y+32,'text-anchor':'middle',fill:'#D93B2B','font-size':12.5,'font-weight':900}).textContent='심정지 의심 (신고 위치)';
+ const amb=el('g',{id:'amb'});el('rect',{x:540,y:120,width:90,height:28,rx:6,fill:'#0F2A4A'},amb);el('text',{x:585,y:139,'text-anchor':'middle',fill:'#fff','font-size':11.5,'font-weight':700},amb).textContent=`구급차 ${km.value}km`;
+ L.A.forEach((a,i)=>{const ok=aedOK(a);const g=el('g',{id:'a'+i});el('rect',{x:a.x-11,y:a.y-11,width:22,height:22,rx:5,fill:ok?'#E8A33D':'#B7BDC6'},g);el('text',{x:a.x,y:a.y+5,'text-anchor':'middle',fill:'#fff','font-size':13,'font-weight':900},g).textContent=ok?(a.st==='lock'?'🔒':'+'):'×';
+  el('text',{x:a.x,y:a.y+26,'text-anchor':'middle',fill:ok?'#7A5413':'#8A929E','font-size':10.5,'font-weight':700},g).textContent=a.n;el('text',{x:a.x,y:a.y+39,'text-anchor':'middle',fill:ok?'#7A5413':'#8A929E','font-size':9.5},g).textContent=aedLabel(a)});
+ L.R.forEach((r,i)=>{const g=el('g',{id:'r'+i});el('circle',{cx:r.x,cy:r.y,r:10,fill:r.noans?'#B7BDC6':'#137C7C',stroke:'#fff','stroke-width':2},g);el('text',{x:r.x,y:r.y-15,'text-anchor':'middle',fill:r.noans?'#8A929E':'#137C7C','font-size':11,'font-weight':700},g).textContent=r.n});
+ el('circle',{cx:L.H.x,cy:L.H.y,r:13,fill:'#D93B2B',stroke:'#fff','stroke-width':3});
+ el('text',{x:L.H.x,y:L.H.y+30,'text-anchor':'middle',fill:'#D93B2B','font-size':12,'font-weight':900}).textContent='심정지 의심 · '+L.H.n;
 }
-draw();
-const D=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)*500/190; // px → m
-let timers=[];function resetRun(){timers.forEach(clearTimeout);timers=[];draw();$('#decision').style.display='none';$('#reasons').innerHTML='';$('#tl').innerHTML='';}
+// ---------- 실행
+let timers=[];function resetRun(){timers.forEach(clearTimeout);timers=[];draw();$('#decision').style.display='none';$('#reasons').innerHTML='';$('#tl').innerHTML='';$('#cmp').innerHTML='';}
 function fmt(s){return Math.floor(s/60)+':'+String(Math.round(s%60)).padStart(2,'0')}
 function move(id,from,to,dur){const g=$('#'+id);if(!g)return;const t0=performance.now();(function f(t){const k=Math.min(1,(t-t0)/dur);g.setAttribute('transform',`translate(${(to.x-from.x)*k},${(to.y-from.y)*k})`);if(k<1)requestAnimationFrame(f)})(t0)}
-$('#run').onclick=()=>{if(innerWidth<900)setTimeout(()=>document.getElementById('map').scrollIntoView({behavior:'smooth',block:'start'}),150);resetRun();const p=preview();const busy=$('#busy').checked,high=$('#high').checked;const call=p>=.5||busy||high;
- const dec=$('#decision');dec.style.display='block';dec.className='decision '+(call?'call':'no');dec.textContent=call?'호출 — 구급대 출동 + 시민응답자 2명 호출':'구급대 출동만 — 시민응답자 호출하지 않음';
- const rs=[];rs.push(`6분 내 미도착 확률 ${Math.round(p*100)}% ${p>=.5?'(기준 50% 이상)':'(기준 50% 미만)'}`);if(busy)rs.push('관할 구급대 타 현장 출동 중');if(high)rs.push('고층ㆍ대단지: 현장 도착 후 환자 접촉 지연');if(!call)rs.push('구급대 신속 도착 예상 — 불필요한 호출로 인한 응답자 피로 방지');$('#reasons').innerHTML=rs.map(r=>'<li>'+r+'</li>').join('');
- const ambSec=60+(+km.value)/40*3600;const tl=$('#tl');const add=(sec,txt)=>{const li=document.createElement('li');li.innerHTML=`<time>${fmt(sec)}</time><span>${txt}</span>`;tl.appendChild(li);return li};
- const steps=[[0,'119 신고 접수 · 심정지 의심 판정'],[20,'구급대 출동 지령 · AI 도착지연 예측']];
- let cpr=null,aed=null,cprT=0,aedT=0;
- if(call){const byH=R.map((r,i)=>({i,d:D(r,H)})).sort((a,b)=>a.d-b.d);cpr=byH[0].i;let best=null;R.forEach((r,i)=>{if(i===cpr)return;A.forEach(a=>{const t=D(r,a)+D(a,H);if(!best||t<best.t)best={i,a,t}})});aed=best;
-  cprT=40+byH[0].d/150*60;aedT=40+best.t/150*60;
-  steps.push([40,`시민응답자 호출 — ${R[cpr].n} CPR 직행, ${R[aed.i].n} ${aed.a.n} 확보 (해제번호 발송)`]);
-  steps.push([cprT,`${R[cpr].n} 현장 도착 · 가슴압박 시작 (영상 지도 인계)`]);
-  steps.push([aedT,`${R[aed.i].n} AED 도착 · 패드 부착`]);}
- else steps.push([40,'신고자 영상통화 CPR 지도 지속']);
- steps.push([ambSec,'구급대 현장 도착 · 인계'+(call?' · 응답자 복귀, 위치정보 파기':'')]);
+const SPD=150; // 응답자 이동 m/분 (빠른 걸음·달리기)
+$('#run').onclick=()=>{if(innerWidth<900)setTimeout(()=>document.getElementById('map').scrollIntoView({behavior:'smooth',block:'start'}),150);resetRun();
+ const L=LAY[LK],H=L.H,p=preview(),busy=$('#busy').checked,high=$('#high').checked,call=p>=.5||busy||high;
+ const Dm=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)*L.mpp;const tr=(r,b)=>r.sec&&b===H?r.sec:Dm(r,b)/SPD*60;
+ const ambArr=60+(+km.value)/40*3600;const contact=high?(L.contact||150):0;const ambPt=ambArr+contact;
+ const dec=$('#decision');dec.style.display='block';dec.className='decision '+(call?'call':'no');
+ const rs=[];rs.push(`6분 내 미도착 확률 ${Math.round(p*100)}% ${p>=.5?'(기준 50% 이상)':'(기준 50% 미만)'}`);if(busy)rs.push('관할 구급대 타 현장 출동 중 → 인접 센터 출동');if(high)rs.push(`고층ㆍ대단지: 구급차 도착 후 환자 접촉까지 약 ${Math.round(contact/60)}분 더 걸림`);
+ const ok=L.R.map((r,i)=>({r,i})).filter(o=>!o.r.noans);const byH=ok.map(o=>({...o,t:tr(o.r,H)})).sort((a,b)=>a.t-b.t);
+ const tl=$('#tl');const add=(sec,txt,cls)=>{const li=document.createElement('li');if(cls)li.className=cls;li.innerHTML=`<time>${fmt(sec)}</time><span>${txt}</span>`;tl.appendChild(li);return li};
+ const steps=[[0,'119 신고 접수 · 심정지 의심 판정 · 영상통화 CPR 지도 시작'],[20,`구급대 출동 지령 (${L.ambFrom} ${km.value}km) · AI 도착지연 예측 ${Math.round(p*100)}%`]];
+ let cprT=null,aedT=null,cpr=null,aed=null;
+ if(call){dec.textContent='호출 — 구급대 출동 + 시민응답자 2명 호출';
+  cpr=byH[0];let best=null;ok.forEach(o=>{if(o.i===cpr.i)return;L.A.forEach((a,ai)=>{if(!aedOK(a))return;const t=tr(o.r,a)+Dm(a,H)/SPD*60+(a.st==='lock'?20:0);if(!best||t<best.t)best={...o,a,ai,t}})});aed=best;
+  cprT=40+cpr.t;steps.push([40,`시민응답자 호출 — ${cpr.r.n}(${cpr.r.who}) CPR 직행`+(aed?`, ${aed.r.n} ${aed.a.n} 확보`:'')]);
+  L.R.forEach(r=>{if(r.noans)steps.push([55,`${r.n} — ${r.who.split(' — ')[1]||'응답 없음'} → 다음 응답자로 넘어감`])});
+  L.A.forEach(a=>{if(!aedOK(a))steps.push([42,`${a.n} — 야간 사용 불가로 배정에서 제외`])});
+  if(aed&&aed.a.st==='lock')steps.push([40+tr(aed.r,aed.a),`${aed.a.n} 잠금 보관함 — 일회용 번호로 해제`]);
+  steps.push([cprT,`${cpr.r.n} 도착 · 가슴압박 교대 (영상 지도 인계)`]);
+  if(aed){aedT=40+aed.t;steps.push([aedT,`${aed.r.n} AED 도착 · 패드 부착 · 분석`])}
+  if(aedT&&aedT<ambPt)rs.push(`AED가 구급대보다 약 ${Math.round((ambPt-aedT)/60)}분 먼저 도착`);
+ }else{const first=byH[0];dec.textContent='구급대 출동만 — 시민응답자 호출하지 않음';
+  const rt=40+first.t;rs.push(rt>=ambArr?`구급차 ${fmt(ambArr)} 도착 예상 · 가장 가까운 응답자는 ${fmt(rt)} — 구급차가 먼저 닿음`:`구급차 ${fmt(ambArr)} · 가장 가까운 응답자 ${fmt(rt)} — 차이 ${Math.round(ambArr-rt)}초로 호출 이득이 작음`);rs.push('불필요한 호출을 줄여 응답자 피로ㆍ이탈 방지 (덴마크 시험의 교훈)');
+  steps.push([40,'시민응답자 호출하지 않음 · 응답자는 대기 유지 · 신고자 영상 CPR 지도 계속']);}
+ if(high)steps.push([ambArr,`구급차 ${L.scene==='apt'?'정문':'현장'} 도착 → 엘리베이터ㆍ세대 진입`]);
+ steps.push([ambPt,'구급대 환자 접촉 · 인계'+(call?' · 응답자 복귀, 위치정보 파기':'')]);
+ $('#reasons').innerHTML=rs.map(r=>'<li>'+r+'</li>').join('');
  steps.sort((a,b)=>a[0]-b[0]);const lis=steps.map(s=>add(s[0],s[1]));
- const scale=Math.max(...steps.map(s=>s[0]))/6000; // 실제 시간을 약 6초로 압축
- steps.forEach((s,i)=>timers.push(setTimeout(()=>lis[i].classList.add('done'),s[0]/scale)));
- if(call){const g=$('#r'+cpr);g.querySelector('circle').setAttribute('fill','#D93B2B');const HC={x:H.x-26,y:H.y+2},HA={x:H.x+26,y:H.y+6};timers.push(setTimeout(()=>move('r'+cpr,R[cpr],HC,(cprT-40)/scale),40/scale));
-  const r2=R[aed.i];$('#r'+aed.i).querySelector('circle').setAttribute('fill','#E8A33D');
-  timers.push(setTimeout(()=>move('r'+aed.i,r2,aed.a,(D(r2,aed.a)/150*60)/scale),40/scale));
-  timers.push(setTimeout(()=>{const g=$('#r'+aed.i);g.removeAttribute('transform');g.querySelectorAll('circle').forEach(c=>{c.setAttribute('cx',aed.a.x);c.setAttribute('cy',aed.a.y)});g.querySelector('text').setAttribute('x',aed.a.x);g.querySelector('text').setAttribute('y',aed.a.y-15);move('r'+aed.i,aed.a,HA,(D(aed.a,H)/150*60)/scale)},(40+D(r2,aed.a)/150*60)/scale));}
- timers.push(setTimeout(()=>move('amb',{x:0,y:0},{x:H.x+70-592,y:H.y-95-120},900),Math.max(0,ambSec/scale-900)));
+ const scale=Math.max(...steps.map(s=>s[0]))/7000;steps.forEach((s,i)=>timers.push(setTimeout(()=>lis[i].classList.add('done'),s[0]/scale)));
+ // 비교
+ const bar=(lab,items,tot)=>`<div style="margin:8px 0 2px;font-weight:700;font-size:13px">${lab}</div><div style="position:relative;height:14px;background:#E6EAF0;border-radius:7px">${items.map(it=>`<i title="${it[2]}" style="position:absolute;left:${Math.min(98,it[0]/tot*100)}%;top:-4px;width:6px;height:22px;margin-left:-3px;border-radius:3px;background:${it[1]}"></i>`).join('')}</div><div style="font-size:12px;color:#5B6573;margin-top:3px">${items.map(it=>it[2]).join(' · ')}</div>`;
+ const tot=ambPt*1.05;let ch=`<h2 style="margin-top:16px">이 현장에서 달라지는 것</h2>`;
+ if(call){ch+=bar('시민응답자 없이',[[ambPt,'#D93B2B','AED·전문처치 '+fmt(ambPt)+' (구급대)']],tot)+bar('시민응답자 호출',[[cprT,'#137C7C','숙련 가슴압박 '+fmt(cprT)]].concat(aedT?[[aedT,'#E8A33D','AED '+fmt(aedT)]]:[]).concat([[ambPt,'#D93B2B','구급대 '+fmt(ambPt)]]),tot);
+  if(aedT)ch+=`<div style="margin-top:8px;font-weight:900;color:#0F2A4A">AED 약 ${Math.max(0,Math.round((ambPt-aedT)/60))}분 앞당김</div>`;}
+ else ch+=`<div style="font-size:13.5px;line-height:1.6">구급차 ${fmt(ambPt)} 도착 예상 — 이 현장은 <b>부르지 않는 것</b>이 맞습니다. 같은 지역이라도 <b>거리를 늘리거나 「관할 출동 중」을 켜면</b> 호출로 바뀝니다.</div>`;
+ ch+=`<div class="note">시간은 설계 장면 기준의 가상 계산(응답자 이동 분당 ${SPD}m, 구급차 시속 40km 가정)입니다. 확률만 실데이터 모델입니다.</div>`;
+ timers.push(setTimeout(()=>{$('#cmp').innerHTML=ch},2500));
+ // 이동
+ if(call){const HC={x:H.x-24,y:H.y+4},HA={x:H.x+24,y:H.y+8};$('#r'+cpr.i).querySelector('circle').setAttribute('fill','#D93B2B');timers.push(setTimeout(()=>move('r'+cpr.i,cpr.r,HC,cpr.t/scale),40/scale));
+  if(aed){const r2=aed.r,leg1=tr(r2,aed.a);$('#r'+aed.i).querySelector('circle').setAttribute('fill','#E8A33D');timers.push(setTimeout(()=>move('r'+aed.i,r2,aed.a,leg1/scale),40/scale));
+   timers.push(setTimeout(()=>{const g=$('#r'+aed.i);g.removeAttribute('transform');g.querySelectorAll('circle').forEach(c=>{c.setAttribute('cx',aed.a.x);c.setAttribute('cy',aed.a.y)});const t=g.querySelector('text');t.setAttribute('x',aed.a.x);t.setAttribute('y',aed.a.y-15);move('r'+aed.i,aed.a,HA,(aed.t-leg1)/scale)},(40+leg1)/scale));}}
+ else L.R.forEach((r,i)=>{const t=$('#r'+i+' text');if(t)t.textContent='대기 유지'});
+ timers.push(setTimeout(()=>move('amb',{x:0,y:0},{x:H.x+60-585,y:H.y-80-134},900),Math.max(0,ambArr/scale-900)));
 };
+['#sido','#ur','#busy','#high'].forEach(i=>$(i).onchange=()=>preview());$('#tb').onchange=()=>{preview();resetRun()};km.oninput=()=>{kmv();preview();const t=document.querySelector('#amb text');if(t)t.textContent='구급차 '+km.value+'km'};
 setPre(0);
 // ---------- phone app
 let st=0;const ph=$('#phone');
