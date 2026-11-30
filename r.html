@@ -110,7 +110,8 @@ const AMB = 780; // 구급대 도착 13:00 (인접 센터 9.5km, 관할 구급�
 const VOICE = { on: true, ok: 'speechSynthesis' in window, v: null };
 function pickVoice() { try { const vs = speechSynthesis.getVoices(); VOICE.v = vs.find(v => /ko/i.test(v.lang)) || null; if (!VOICE.v) VOICE.ok = false; } catch (e) { VOICE.ok = false } }
 if (VOICE.ok) { pickVoice(); try { speechSynthesis.onvoiceschanged = () => { VOICE.ok = true; pickVoice() } } catch (e) {} }
-function say(t) { if (!VOICE.on || !VOICE.ok || !VOICE.v) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.voice = VOICE.v; u.lang = VOICE.v.lang; u.rate = 1.25; speechSynthesis.speak(u) } catch (e) {} }
+function say(t) { VOICE.busy = false; if (!VOICE.on || !VOICE.ok || !VOICE.v) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.voice = VOICE.v; u.lang = VOICE.v.lang; u.rate = 1.15; VOICE.busy = true; VOICE.endAt = 0; VOICE.until = performance.now() + t.length * 260 + 2500; u.onend = u.onerror = () => { VOICE.busy = false; VOICE.endAt = performance.now() }; speechSynthesis.speak(u); setTimeout(() => { try { if (VOICE.busy && !speechSynthesis.speaking && !speechSynthesis.pending) VOICE.busy = false } catch (e) {} }, 1200) } catch (e) { VOICE.busy = false } }
+function talking(now) { if (!VOICE.on) return false; if (VOICE.busy && now < VOICE.until) return true; return VOICE.endAt && now - VOICE.endAt < 350; }
 function showCap(t, n) { const e = document.getElementById('cap'); if (!e) return; e.innerHTML = `<span>${n}</span>${t}`; e.classList.remove('in'); void e.offsetWidth; e.classList.add('in'); say(t) }
 function storyPlan(role) {
   const r1 = role === 1;
@@ -126,7 +127,6 @@ function storyPlan(role) {
     { s0: T.shock + 10, s1: AMB, ms: 2600, ph: 'hold', cap: '구급대가 올 때까지 두 사람이 교대로 가슴압박' },
     { s0: AMB, s1: AMB + 15, ms: 2600, ph: 'handoff', cap: '신고 13분, 구급대 도착·인계. 위치정보는 바로 파기합니다' },
   ];
-  segs.forEach(g => { if (g.cap && VOICE.on && VOICE.ok && g.ms) g.ms = Math.max(g.ms, g.cap.length * 105 + 300); });
   const ev = [
     [0, '🏠', '밤 11:40 — 78세 남성이 거실에서 쓰러짐. 76세 배우자가 119에 신고'],
     [30, '📞', '상황실: 심정지 의심 판정 · 배우자에게 영상통화로 가슴압박 지도 시작'],
@@ -158,15 +158,16 @@ function tickStory(now) {
   if (!seg) { endStory(); return; }
   if (SY.capI !== SY.i && seg.cap) { SY.capI = SY.i; showCap(seg.cap, '①②③④⑤⑥⑦⑧⑨'[SY.i] || ''); }
   if (seg.alert) {
-    if (!SY.alertAt) { SY.alertAt = now; SY.t = seg.at; setPanel('alert'); sirenOn(); }
-    const left = Math.max(0, 4 - Math.floor((now - SY.alertAt) / 1000));
+    if (!SY.alertAt) { SY.alertAt = now; SY.t = seg.at; setPanel('alert'); }
+    if (!SY.sir && !talking(now)) { SY.sir = 1; sirenOn(); }
+    const left = Math.max(0, 5 - Math.floor((now - SY.alertAt) / 1000));
     const e = document.getElementById('autoacc'); if (e) e.textContent = left;
-    if (SY.acc || left <= 0) { sirenOff(); SY.i++; SY.segStart = now; }
+    if (SY.acc || (left <= 0 && !talking(now))) { sirenOff(); SY.i++; SY.segStart = now; }
   } else {
     const f = Math.min(1, (now - SY.segStart) * SY.speed / seg.ms);
     SY.t = seg.s0 + (seg.s1 - seg.s0) * f;
     if (SY.ph !== seg.ph) setPanel(seg.ph);
-    if (f >= 1) { SY.i++; SY.segStart = now; }
+    if (f >= 1 && !talking(now)) { SY.i++; SY.segStart = now; }
   }
   drawStory();
   requestAnimationFrame(tickStory);
@@ -209,7 +210,7 @@ function setPanel(ph) {
   if (ph === 'call') h = `<div class="pn"><b>119 상황실이 신고를 받고 있습니다</b><p class="small">배우자(76세)는 상황실의 영상통화 지도를 받으며 가슴압박을 시작합니다.</p></div>`;
   if (ph === 'ai') h = `<div class="pn ai"><b>🤖 AI 도착지연 예측</b><div class="gauge"><i style="width:95%"></i></div><p style="margin:6px 0 0"><b style="color:var(--red);font-size:22px">95%</b> 6분 안에 도착하지 못할 확률</p><p class="small">관할 구급차 다른 현장 · 인접 센터 9.5km · 심야 농촌 → 기준(50%) 초과 → <b>시민응답자 호출</b></p></div>`;
   if (ph === 'alert') h = `<div class="alert"><div style="font-size:15px">🚨 심정지 의심 신고</div><div class="big">내 위치에서 약 ${r1 ? 240 : 250}m</div><div style="font-size:14px">구급차 도착 예상 약 12분 · 6분 내 미도착 확률 95%</div></div>
-    <button class="btn red" id="sacc">수락 — 출동합니다</button><button class="btn ghost" id="sdec" style="font-size:15px;padding:11px">이번에는 어렵습니다</button><p class="small" style="text-align:center"><b id="autoacc">4</b>초 뒤 자동으로 수락하고 계속 진행합니다(체험)</p>`;
+    <button class="btn red" id="sacc">수락 — 출동합니다</button><button class="btn ghost" id="sdec" style="font-size:15px;padding:11px">이번에는 어렵습니다</button><p class="small" style="text-align:center"><b id="autoacc">5</b>초 뒤 자동으로 수락하고 계속 진행합니다(체험)</p>`;
   if (ph === 'assign') h = `<div class="role"><div class="k">수락 완료 — 당신의 역할</div><div class="v">${r1 ? '현장 직행 → 가슴압박' : '마을회관 AED 확보 → 전달'}</div><p class="small" style="margin:6px 0 0">${r1 ? '다른 응답자가 AED를 가져옵니다' : '이웃 의용소방대원이 먼저 가슴압박을 시작합니다'}</p></div>`;
   if (ph === 'move') h = `<div class="role"><div class="k">이동 중</div><div class="v">${r1 ? '환자 집으로 240m' : 'AED 들고 환자 집으로 110m'}</div><p class="small" style="margin:6px 0 0">지도에서 내 위치(링 표시)가 움직입니다 · 상황실이 현관 위치를 안내합니다</p></div>`;
   if (ph === 'aedget') h = `<div class="role"><div class="k">마을회관 AED 잠금 보관함</div><div class="v">일회용 해제 번호</div><div class="code" style="margin-top:8px">${SY.code}</div><p class="small" style="text-align:center;margin:4px 0 0">이번 호출에서 1회만 사용 · 10분 후 만료</p></div>`;
@@ -282,7 +283,7 @@ function render(){let h='';
  if(st==='story')h=storyHTML();
  if(st==='storyend')h=storyEndHTML();
  app.innerHTML=h;
- if(st==='story'){const ph=SY.ph;SY.ph='';setPanel(ph||'call');SY.shown=-1;drawStory();{const sg=SY.segs[SY.i],ce=document.getElementById('cap');if(sg&&sg.cap&&ce){ce.innerHTML=`<span>${'①②③④⑤⑥⑦⑧⑨'[SY.i]||''}</span>${sg.cap}`}const vb=document.getElementById('vbtn');if(vb)vb.onclick=()=>{VOICE.on=!VOICE.on;try{speechSynthesis.cancel()}catch(e){}vb.textContent=VOICE.on?'🔊 해설 켬':'🔇 해설 끔'}}
+ if(st==='story'){const ph=SY.ph;SY.ph='';setPanel(ph||'call');SY.shown=-1;drawStory();{const sg=SY.segs[SY.i],ce=document.getElementById('cap');if(sg&&sg.cap&&ce){ce.innerHTML=`<span>${'①②③④⑤⑥⑦⑧⑨'[SY.i]||''}</span>${sg.cap}`}const vb=document.getElementById('vbtn');if(vb)vb.onclick=()=>{VOICE.on=!VOICE.on;VOICE.busy=false;try{speechSynthesis.cancel()}catch(e){}vb.textContent=VOICE.on?'🔊 해설 켬':'🔇 해설 끔'}}
   const f=document.getElementById('sfast');if(f)f.onclick=()=>{const now=performance.now(),o=SY.speed,n=o===1?3:1;SY.segStart=now-(now-SY.segStart)*o/n;SY.speed=n;f.textContent=n===1?'빠르게 ▶▶':'보통 속도 ▶';};
   const r=document.getElementById('srst');if(r)r.onclick=()=>startStory();}
  if(st==='storyend'){const g=(i,fn)=>{const e=document.getElementById(i);if(e)e.onclick=fn};g('again',()=>startStory());g('swap2',()=>{me.role=me.role===1?2:1;W('role',me.role);me.name=RN()+'-'+me.id.slice(0,2).toUpperCase();W('name',me.name);pub({t:'join',id:me.id,name:me.name,role:me.role});startStory()});
