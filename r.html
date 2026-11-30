@@ -83,7 +83,7 @@ let es;function connect(){es=new EventSource(`https://ntfy.sh/${TOPIC}/sse?since
 function net(t){document.getElementById('net').textContent=t+' · ntfy.sh 공개 실시간 채널 (별칭만 전송, 위치정보 미수집)'}
 // ---- audio
 let AC=null;function unlock(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume()}catch(e){}}
-function tone(f,d,v=.25){if(!AC)return;const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;o.type='square';g.gain.value=v;o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d)}
+function tone(f,d,v=.25){if(!AC)return;try{if(typeof talking==='function'&&talking(performance.now()))return}catch(e){}const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;o.type='square';g.gain.value=v;o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d)}
 let siren=null;function sirenOn(){sirenOff();let k=0;siren=setInterval(()=>{tone(k++%2?880:660,.22,.18)},280);try{navigator.vibrate&&navigator.vibrate([400,200,400,200,400,200,400])}catch(e){}}
 function sirenOff(){if(siren)clearInterval(siren);siren=null;try{navigator.vibrate&&navigator.vibrate(0)}catch(e){}}
 let metro=null;function metroOn(){metroOff();metro=setInterval(()=>tone(1200,.04,.3),545)}function metroOff(){if(metro)clearInterval(metro);metro=null}
@@ -110,22 +110,22 @@ const AMB = 780; // 구급대 도착 13:00 (인접 센터 9.5km, 관할 구급�
 const VOICE = { on: true, ok: 'speechSynthesis' in window, v: null };
 function pickVoice() { try { const vs = speechSynthesis.getVoices(); VOICE.v = vs.find(v => /ko/i.test(v.lang)) || null; if (!VOICE.v) VOICE.ok = false; } catch (e) { VOICE.ok = false } }
 if (VOICE.ok) { pickVoice(); try { speechSynthesis.onvoiceschanged = () => { VOICE.ok = true; pickVoice() } } catch (e) {} }
-function say(t) { VOICE.busy = false; if (!VOICE.on || !VOICE.ok || !VOICE.v) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.voice = VOICE.v; u.lang = VOICE.v.lang; u.rate = 1.15; VOICE.busy = true; VOICE.endAt = 0; VOICE.until = performance.now() + t.length * 260 + 2500; u.onend = u.onerror = () => { VOICE.busy = false; VOICE.endAt = performance.now() }; speechSynthesis.speak(u); setTimeout(() => { try { if (VOICE.busy && !speechSynthesis.speaking && !speechSynthesis.pending) VOICE.busy = false } catch (e) {} }, 1200) } catch (e) { VOICE.busy = false } }
-function talking(now) { if (!VOICE.on) return false; if (VOICE.busy && now < VOICE.until) return true; return VOICE.endAt && now - VOICE.endAt < 350; }
+function say(t) { VOICE.busy = false; if (!VOICE.on || !VOICE.ok || !VOICE.v) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.voice = VOICE.v; u.lang = VOICE.v.lang; u.rate = 0.92; u.pitch = 1; const n0 = performance.now(); VOICE.busy = true; VOICE.endAt = 0; VOICE.minEnd = n0 + t.length * 210 + 700; VOICE.until = n0 + t.length * 330 + 3000; u.onend = u.onerror = () => { VOICE.busy = false; VOICE.endAt = performance.now() }; speechSynthesis.speak(u) } catch (e) { VOICE.busy = false } }
+function talking(now) { if (!VOICE.on || !VOICE.ok || !VOICE.v) return false; if (now < (VOICE.minEnd || 0)) return true; if (VOICE.busy && now < VOICE.until) return true; return VOICE.endAt && now - VOICE.endAt < 500; }
 function showCap(t, n) { const e = document.getElementById('cap'); if (!e) return; e.innerHTML = `<span>${n}</span>${t}`; e.classList.remove('in'); void e.offsetWidth; e.classList.add('in'); say(t) }
 function storyPlan(role) {
   const r1 = role === 1;
   const T = r1 ? { cprArr: 190, aedAt: 160, aedArr: 250, shock: 270 } : { cprArr: 150, aedAt: 140, aedArr: 240, shock: 260 };
   const segs = [
-    { s0: 0, s1: 45, ms: 3200, ph: 'call', cap: '밤 11시 40분, 78세 남성이 쓰러졌습니다. 아내가 119에 신고합니다' },
-    { s0: 45, s1: 55, ms: 3200, ph: 'ai', cap: '관할 구급차는 다른 현장에. AI 판단 — 6분 안에 못 옵니다' },
-    { alert: true, at: 55, cap: '그래서 119가 근처에 있는 당신을 부릅니다' },
-    { s0: 55, s1: 70, ms: 1800, ph: 'assign', cap: r1 ? '당신은 가슴압박, 이웃은 AED를 맡습니다' : '당신은 AED, 이웃은 가슴압박을 맡습니다' },
-    r1 ? { s0: 70, s1: T.cprArr, ms: 3000, ph: 'move', cap: '240m를 달려갑니다. 구급차는 아직 9km 밖' } : { s0: 70, s1: T.aedAt, ms: 3000, ph: 'aedget', cap: '마을회관 AED 보관함, 119가 보낸 일회용 번호로 엽니다' },
-    r1 ? { s0: T.cprArr, s1: T.aedArr, ms: 2800, ph: 'cpr', cap: '지친 아내와 교대, 가슴압박을 시작합니다' } : { s0: T.aedAt, s1: T.aedArr, ms: 2600, ph: 'move', cap: 'AED를 들고 환자 집으로 달려갑니다' },
-    { s0: T.aedArr, s1: T.shock + 10, ms: 3000, ph: 'aed', cap: 'AED 도착, 제세동 1회 — 구급차보다 9분 빨랐습니다' },
-    { s0: T.shock + 10, s1: AMB, ms: 2600, ph: 'hold', cap: '구급대가 올 때까지 두 사람이 교대로 가슴압박' },
-    { s0: AMB, s1: AMB + 15, ms: 2600, ph: 'handoff', cap: '신고 13분, 구급대 도착·인계. 위치정보는 바로 파기합니다' },
+    { s0: 0, s1: 45, ms: 3200, ph: 'call', cap: '밤 11시 40분, 78세 남성이 쓰러졌습니다' },
+    { s0: 45, s1: 55, ms: 3200, ph: 'ai', cap: 'AI 판단 — 구급차가 6분 안에 못 옵니다' },
+    { alert: true, at: 55, cap: '그래서 119가 근처의 당신을 부릅니다' },
+    { s0: 55, s1: 70, ms: 1800, ph: 'assign', cap: r1 ? '당신은 가슴압박, 이웃은 AED' : '당신은 AED, 이웃은 가슴압박' },
+    r1 ? { s0: 70, s1: T.cprArr, ms: 3000, ph: 'move', cap: '240미터를 달려갑니다' } : { s0: 70, s1: T.aedAt, ms: 3000, ph: 'aedget', cap: '일회용 번호로 AED를 꺼냅니다' },
+    r1 ? { s0: T.cprArr, s1: T.aedArr, ms: 2800, ph: 'cpr', cap: '지친 아내와 교대합니다' } : { s0: T.aedAt, s1: T.aedArr, ms: 2600, ph: 'move', cap: 'AED를 들고 달려갑니다' },
+    { s0: T.aedArr, s1: T.shock + 10, ms: 3000, ph: 'aed', cap: 'AED 도착, 구급차보다 9분 빨랐습니다' },
+    { s0: T.shock + 10, s1: AMB, ms: 2600, ph: 'hold', cap: '구급대가 올 때까지 교대로 압박합니다' },
+    { s0: AMB, s1: AMB + 15, ms: 2600, ph: 'handoff', cap: '13분, 구급대에 인계합니다' },
   ];
   const ev = [
     [0, '🏠', '밤 11:40 — 78세 남성이 거실에서 쓰러짐. 76세 배우자가 119에 신고'],
@@ -162,7 +162,7 @@ function tickStory(now) {
     if (!SY.sir && !talking(now)) { SY.sir = 1; sirenOn(); }
     const left = Math.max(0, 5 - Math.floor((now - SY.alertAt) / 1000));
     const e = document.getElementById('autoacc'); if (e) e.textContent = left;
-    if (SY.acc || (left <= 0 && !talking(now))) { sirenOff(); SY.i++; SY.segStart = now; }
+    if ((SY.acc || left <= 0) && !talking(now)) { sirenOff(); SY.i++; SY.segStart = now; }
   } else {
     const f = Math.min(1, (now - SY.segStart) * SY.speed / seg.ms);
     SY.t = seg.s0 + (seg.s1 - seg.s0) * f;
