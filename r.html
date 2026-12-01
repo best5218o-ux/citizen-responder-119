@@ -106,14 +106,100 @@ function soloCall(){unlock();local=true;call={callId:'L'+Date.now(),dist:{[me.id
 // 시간 단위: 신고 후 초(sim). 모든 위치·사람은 가상.
 let SY = null;
 const fmt = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
-const AMB = 780; // 구급대 도착 13:00 (인접 센터 9.5km, 관할 구급차 타 현장)
+let SCN = 'A'; let AMB = 780; // 구급대 도착 13:00 (인접 센터 9.5km, 관할 구급차 타 현장)
 const VOICE = { on: true, ok: 'speechSynthesis' in window, v: null };
 function pickVoice() { try { const vs = speechSynthesis.getVoices(); VOICE.v = vs.find(v => /ko/i.test(v.lang)) || null; if (!VOICE.v) VOICE.ok = false; } catch (e) { VOICE.ok = false } }
 if (VOICE.ok) { pickVoice(); try { speechSynthesis.onvoiceschanged = () => { VOICE.ok = true; pickVoice() } } catch (e) {} }
 function say(t) { VOICE.busy = false; if (!VOICE.on || !VOICE.ok || !VOICE.v) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.voice = VOICE.v; u.lang = VOICE.v.lang; u.rate = 0.92; u.pitch = 1; const n0 = performance.now(); VOICE.busy = true; VOICE.endAt = 0; VOICE.minEnd = n0 + t.length * 210 + 700; VOICE.until = n0 + t.length * 330 + 3000; u.onend = u.onerror = () => { VOICE.busy = false; VOICE.endAt = performance.now() }; speechSynthesis.speak(u) } catch (e) { VOICE.busy = false } }
 function talking(now) { if (!VOICE.on || !VOICE.ok || !VOICE.v) return false; if (now < (VOICE.minEnd || 0)) return true; if (VOICE.busy && now < VOICE.until) return true; return VOICE.endAt && now - VOICE.endAt < 500; }
 function showCap(t, n) { const e = document.getElementById('cap'); if (!e) return; e.innerHTML = `<span>${n}</span>${t}`; e.classList.remove('in'); void e.offsetWidth; e.classList.add('in'); say(t) }
+// ===== 상황 B(아파트)·C(도심) — A와 같은 틀, 내용만 다름 =====
+const SXL = {
+  A: { place: '충북 농촌 마을 · 심야', house: '환자 집', aed: '마을회관', bg: '#EEF3EA', eta: '13:00', endTitle: '구급차를 기다린 13분 동안', endNo: '고령 배우자 혼자 영상통화 지도로 가슴압박 · AED는 구급대와 함께 <b>13:00</b>' },
+  B: { place: '인천 아파트 단지 · 저녁', house: '103동 22층', aed: '관리사무소', bg: '#ECEFF3', eta: '7:47', endTitle: '22층까지 7분 47초', endNo: '가족 혼자 영상통화 지도로 가슴압박 · 구급차는 4:47 정문 도착, 환자 접촉과 AED는 <b>7:47</b>' },
+  C: { place: '경남 도심 상가 · 오후', house: '상가 1층', aed: '지하철역', bg: '#EEEFF2', eta: '2:54' } };
+const SX = () => SXL[SCN];
+function storyPlanX(role) {
+  const r1 = role === 1;
+  if (SCN === 'B') {
+    const T = { cprArr: 110, aedAt: 150, aedArr: 227, shock: 247 };
+    const segs = [
+      { s0: 0, s1: 45, ms: 3200, ph: 'call', cap: '저녁 8시, 아파트 22층에서 60대 남성이 쓰러졌습니다' },
+      { s0: 45, s1: 55, ms: 3200, ph: 'ai', cap: 'AI 판단 — 구급차는 5분, 22층까지 3분이 더 걸립니다' },
+      { alert: true, at: 55, cap: '그래서 119가 같은 단지의 당신을 부릅니다' },
+      { s0: 55, s1: 70, ms: 1800, ph: 'assign', cap: r1 ? '당신은 가슴압박, 관리사무소 직원은 AED' : '당신은 AED, 같은 동 이웃은 가슴압박' },
+      r1 ? { s0: 70, s1: T.cprArr, ms: 3000, ph: 'move', cap: '엘리베이터로 22층에 올라갑니다' } : { s0: 70, s1: T.aedAt, ms: 3000, ph: 'aedget', cap: '관리사무소에서 AED를 꺼냅니다' },
+      r1 ? { s0: T.cprArr, s1: T.aedArr, ms: 2800, ph: 'cpr', cap: '가족과 교대해 가슴압박을 시작합니다' } : { s0: T.aedAt, s1: T.aedArr, ms: 2600, ph: 'move', cap: 'AED를 들고 22층으로 올라갑니다' },
+      { s0: T.aedArr, s1: T.shock + 10, ms: 3000, ph: 'aed', cap: 'AED 도착, 구급대보다 4분 빨랐습니다' },
+      { s0: T.shock + 10, s1: AMB, ms: 2600, ph: 'hold', cap: '구급대가 올라올 때까지 교대로 압박합니다' },
+      { s0: AMB, s1: AMB + 15, ms: 2600, ph: 'handoff', cap: '7분 47초, 구급대에 인계합니다' },
+    ];
+    const ev = [
+      [0, '🏢', '저녁 8:00 — 아파트 103동 22층에서 60대 남성이 쓰러짐. 가족이 119에 신고'],
+      [30, '📞', '상황실: 심정지 의심 판정 · 가족에게 영상통화로 가슴압박 지도 시작'],
+      [45, '🚑', '관할 구급차 출발 (3km) — 정문 도착 뒤 엘리베이터로 22층까지 약 3분'],
+      [52, '🤖', 'AI 예측: 6분 안에 도착하지 못할 확률 75% + 고층 접촉 지연 → 시민응답자 호출'],
+      [55, '📲', r1 ? '호출 → 나(같은 동 18층) · 관리사무소 직원' : '호출 → 나(관리사무소 근처) · 같은 동 18층 이웃'],
+      [62, '✅', r1 ? '수락 → 나: 22층 직행·가슴압박 / 관리사무소 직원: AED 확보' : '수락 → 나: 관리사무소 AED 확보 / 같은 동 이웃: 22층 직행·가슴압박'],
+      [T.cprArr, '💪', (r1 ? '나' : '같은 동 이웃') + ' 22층 도착 — 가족과 교대, 가슴압박 시작'],
+      [T.aedAt, '⚡', (r1 ? '관리사무소 직원' : '나') + ' — 관리사무소 AED 확보 (24시간 개방)'],
+      [T.aedArr, '⚡', (r1 ? '관리사무소 직원' : '나') + ' AED 도착 — 패드 부착 · 심전도 분석'],
+      [T.shock, '⚡', '제세동 1회 시행 → 바로 가슴압박 재개'],
+      [287, '🚑', '구급차 정문 도착 — 엘리베이터로 22층 이동 시작'],
+      [AMB, '🚑', '구급대 22층 도착 → 인계 · 전문 소생술 시작'],
+      [AMB + 10, '🔒', '응답자 복귀 · 위치정보 파기 · 내일 안부 연락 예약'],
+    ];
+    return { T, segs, ev };
+  }
+  const T = { cprArr: Infinity, aedAt: Infinity, aedArr: Infinity, shock: Infinity };
+  const segs = [
+    { s0: 0, s1: 40, ms: 3200, ph: 'call', cap: '오후 2시, 상가 1층에서 50대 남성이 쓰러졌습니다' },
+    { s0: 40, s1: 50, ms: 3200, ph: 'ai', cap: 'AI 판단 — 구급차가 3분 안에 옵니다' },
+    { s0: 50, s1: 70, ms: 3200, ph: 'nocall', cap: '그래서 119는 당신을 부르지 않습니다' },
+    { s0: 70, s1: 150, ms: 3200, ph: 'nocall', cap: '가장 가까운 응답자도 구급차보다 늦기 때문입니다' },
+    { s0: 150, s1: AMB, ms: 2600, ph: 'nocall', cap: '2분 54초, 구급대가 먼저 도착했습니다' },
+    { s0: AMB, s1: AMB + 15, ms: 3200, ph: 'handoffc', cap: '필요할 때만 부르는 것, 선별 호출입니다' },
+  ];
+  const ev = [
+    [0, '🏬', '오후 2:00 — 상가 1층에서 50대 남성이 쓰러짐. 점원이 119에 신고'],
+    [30, '📞', '상황실: 심정지 의심 판정 · 점원에게 영상통화로 가슴압박 지도 시작'],
+    [40, '🚑', '관할 구급차 출발 (1.5km)'],
+    [48, '🤖', 'AI 예측: 6분 안에 도착하지 못할 확률 14% → 시민응답자를 부르지 않음'],
+    [60, '🙋', '가장 가까운 응답자 도착 예상 3:41 — 구급차(2:54)가 더 빠름'],
+    [AMB, '🚑', '구급대 도착 → 전문 소생술 시작'],
+  ];
+  return { T, segs, ev };
+}
+function panelX(ph, r1) {
+  if (SCN === 'B') {
+    if (ph === 'call') return `<div class="pn"><b>119 상황실이 신고를 받고 있습니다</b><p class="small">가족은 상황실의 영상통화 지도를 받으며 가슴압박을 시작합니다.</p></div>`;
+    if (ph === 'ai') return `<div class="pn ai"><b>🤖 AI 도착지연 예측</b><div class="gauge"><i style="width:75%"></i></div><p style="margin:6px 0 0"><b style="color:var(--red);font-size:22px">75%</b> 6분 안에 도착하지 못할 확률</p><p class="small">구급차 3km · 정문 도착 뒤 22층까지 약 3분 → 기준(50%) 초과 + 고층 → <b>시민응답자 호출</b></p></div>`;
+    if (ph === 'alert') return `<div class="alert"><div style="font-size:15px">🚨 심정지 의심 신고</div><div class="big">${r1 ? '같은 동 22층' : '103동 22층 · 약 180m'}</div><div style="font-size:14px">구급대 환자 접촉 예상 약 8분 · 6분 내 미도착 확률 75%</div></div>
+    <button class="btn red" id="sacc">수락 — 출동합니다</button><button class="btn ghost" id="sdec" style="font-size:15px;padding:11px">이번에는 어렵습니다</button><p class="small" style="text-align:center"><b id="autoacc">5</b>초 뒤 자동으로 수락하고 계속 진행합니다(체험)</p>`;
+    if (ph === 'assign') return `<div class="role"><div class="k">수락 완료 — 당신의 역할</div><div class="v">${r1 ? '22층 직행 → 가슴압박' : '관리사무소 AED 확보 → 전달'}</div><p class="small" style="margin:6px 0 0">${r1 ? '관리사무소 직원이 AED를 가져옵니다' : '같은 동 이웃이 먼저 가슴압박을 시작합니다'}</p></div>`;
+    if (ph === 'move') return `<div class="role"><div class="k">이동 중</div><div class="v">${r1 ? '엘리베이터로 22층' : 'AED 들고 103동 22층으로'}</div><p class="small" style="margin:6px 0 0">상황실이 동ㆍ호수와 공동현관 출입 방법을 안내합니다</p></div>`;
+    if (ph === 'aedget') return `<div class="role"><div class="k">관리사무소 AED 보관함</div><div class="v">24시간 개방 — 바로 꺼냅니다</div><p class="small" style="margin:6px 0 0">상황실이 「지금 쓸 수 있는 AED」만 골라 안내했습니다 (어린이집 AED는 야간 사용 불가로 제외)</p></div>`;
+    if (ph === 'handoff') return `<div class="pn"><b>🚑 구급대 22층 도착 — 인계</b><p class="small">구급대가 전문 소생술을 이어받습니다. 응답자는 안전하게 복귀합니다.</p></div>`;
+    return null;
+  }
+  if (ph === 'call') return `<div class="pn"><b>119 상황실이 신고를 받고 있습니다</b><p class="small">점원은 상황실의 영상통화 지도를 받으며 가슴압박을 시작합니다.</p></div>`;
+  if (ph === 'ai') return `<div class="pn ai"><b>🤖 AI 도착지연 예측</b><div class="gauge"><i style="width:14%;background:var(--teal)"></i></div><p style="margin:6px 0 0"><b style="color:var(--teal);font-size:22px">14%</b> 6분 안에 도착하지 못할 확률</p><p class="small">구급차 1.5km · 낮 도심 → 기준(50%) 미만 → <b>시민응답자를 부르지 않음</b></p></div>`;
+  if (ph === 'nocall') return `<div class="role"><div class="k">내 휴대폰</div><div class="v">호출 없음 — 대기 유지</div><p class="small" style="margin:6px 0 0">구급차 도착 예상 <b>2:54</b> · 가장 가까운 응답자 <b>3:41</b><br>구급차가 먼저 닿는 현장은 부르지 않아, 응답자의 피로와 이탈을 막습니다.</p></div>`;
+  if (ph === 'handoffc') return `<div class="pn"><b>🚑 구급대 도착</b><p class="small">구급대가 전문 소생술을 시작합니다. 시민응답자는 호출되지 않았습니다.</p></div>`;
+  return null;
+}
+function scRow() { const L = { A: 'A 농촌 · 심야', B: 'B 아파트 22층', C: 'C 도심 (호출 없음)' }; return `<div class="card" style="padding:12px"><b style="font-size:14px;color:var(--navy)">다른 상황 보기</b><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${['A', 'B', 'C'].filter(k => k !== SCN).map(k => `<button class="btn ghost" data-sc="${k}" style="flex:1;margin:0;font-size:14px;padding:11px 6px">${L[k]}</button>`).join('')}</div></div>`; }
+function storyEndC() {
+  return `<div class="card"><span class="pill">가상 상황 결과</span><h2 style="margin-top:10px">이번에는 부르지 않았습니다</h2>
+   <div class="cmp"><div class="lab">구급차</div><div class="track"><i class="seg" style="left:0;width:79%"></i><i class="mk red" style="left:79%"></i></div><p class="small">1.5km · 도착 <b>2:54</b></p>
+   <div class="lab">가장 가까운 시민응답자</div><div class="track"><i class="seg weak" style="left:0;width:100%"></i><i class="mk" style="left:100%"></i></div><p class="small">불렀다면 도착 <b>3:41</b> — 구급차보다 늦음</p></div>
+   <div class="big2">지연 확률 <b>14%</b> — 호출 안 함</div>
+   <p class="small">모든 신고에 시민을 부르면 응답자가 지치고 떠납니다. 구급차가 늦을 것으로 예측될 때만 부르는 것이 「선별 호출」이며, 덴마크 시험에서 얻은 교훈입니다.<br>※ 가상 상황입니다. 시간은 설계 장면을 바탕으로 한 예시입니다.</p></div>
+   ${scRow()}
+   <a class="btn" href="index.html?stay=1" style="background:#0F2A4A;color:#fff;text-align:center;text-decoration:none;box-sizing:border-box">다음 → 상황실에서 직접 판정해 보기</a><button class="btn ghost" id="again" style="font-size:15px;padding:12px">처음부터 다시 보기</button>`;
+}
 function storyPlan(role) {
+  if (SCN !== 'A') return storyPlanX(role);
   const r1 = role === 1;
   const T = r1 ? { cprArr: 190, aedAt: 160, aedArr: 250, shock: 270 } : { cprArr: 150, aedAt: 140, aedArr: 240, shock: 260 };
   const segs = [
@@ -146,8 +232,9 @@ function storyPlan(role) {
   ];
   return { T, segs, ev };
 }
-function startStory() {
-  unlock(); stopCd(); sirenOff(); metroOff(); local = true; call = null; assign = null;
+function startStory(sc) {
+  if (sc && SXL[sc]) SCN = sc; AMB = ({ A: 780, B: 467, C: 174 })[SCN];
+  try { speechSynthesis.cancel() } catch (e) {}
   const p = storyPlan(me.role);
   SY = { ...p, i: 0, t: 0, segStart: performance.now(), speed: 1, shown: 0, ph: '', acc: false, alertAt: 0, code: String(1000 + Math.floor(Math.random() * 9000)), done: false };
   st = 'story'; render(); requestAnimationFrame(tickStory);
@@ -186,10 +273,10 @@ function drawStory() {
   const setPos = (id, xy) => { const e = document.getElementById(id); if (e) e.setAttribute('transform', `translate(${xy[0].toFixed(1)},${xy[1].toFixed(1)})`); };
   setPos('mC', t >= T.cprArr ? [P.H[0] - 16, P.H[1] + 8] : cpr);
   setPos('mD', t >= T.aedArr ? [P.H[0] + 16, P.H[1] + 8] : aed);
-  const remain = Math.max(0, 9.5 * (1 - (t - 45) / (AMB - 45)));
+  const GATE = SCN === 'B' ? 287 : AMB; const remain = Math.max(0, ({ A: 9.5, B: 3, C: 1.5 })[SCN] * (1 - (t - 45) / (GATE - 45)));
   const amb = document.getElementById('mAmb'), ambt = document.getElementById('ambkm');
   if (amb) { const near = t > AMB - 40; amb.style.display = near ? '' : 'none'; if (near) amb.setAttribute('transform', `translate(${(lerp([-20, 196], P.R0, (t - (AMB - 40)) / 40)[0]).toFixed(1)},${t >= AMB ? 150 : 196})`); }
-  if (ambt) ambt.textContent = t < 45 ? '구급차 배정 전' : (t >= AMB ? '구급차 도착' : `🚑 구급차 ${remain.toFixed(1)}km`);
+  if (ambt) ambt.textContent = t < 45 ? '구급차 배정 전' : (t >= AMB ? '구급차 도착' : (t >= GATE ? '🚑 정문 도착 · 22층 이동 중' : `🚑 구급차 ${remain.toFixed(1)}km`));
   const aedBox = document.getElementById('mA'); if (aedBox) aedBox.setAttribute('opacity', t >= T.aedAt ? .35 : 1);
   const pt = document.getElementById('mPt'); if (pt) pt.setAttribute('class', t >= T.cprArr ? 'pt ok' : 'pt');
   // 진행 기록
@@ -218,6 +305,7 @@ function setPanel(ph) {
   if (ph === 'aed') h = `<div class="pn"><b>⚡ AED 도착</b><ol class="steps"><li>전원 켜기 · 패드 부착</li><li>심전도 분석 — 모두 떨어지세요</li><li>제세동 1회 → 바로 가슴압박 재개</li></ol></div>`;
   if (ph === 'hold') { h = `<div class="pn" style="text-align:center"><b>구급대가 올 때까지 가슴압박 유지</b><div class="beat go" style="width:80px;height:80px;font-size:20px">110</div><p class="small">응답자 2명이 2분마다 교대 · 남은 시간 <b id="eta2"></b></p></div>`; metroOn(); }
   if (ph === 'handoff') h = `<div class="pn"><b>🚑 구급대 도착 — 인계</b><p class="small">구급대가 전문 소생술을 이어받습니다. 응답자는 안전하게 복귀합니다.</p></div>`;
+  if (SCN !== 'A') { const x = panelX(ph, r1); if (x != null) h = x; }
   el.innerHTML = h;
   const a = document.getElementById('sacc'); if (a) a.onclick = () => { unlock(); SY.acc = true; };
   const d = document.getElementById('sdec'); if (d) d.onclick = () => { sirenOff(); el.innerHTML = `<div class="pn"><b>거절했습니다 — 괜찮습니다</b><p class="small">호출은 다음 응답자에게 넘어갑니다. 체험을 위해 수락한 경우로 계속 보여 드립니다.</p></div>`; setTimeout(() => { if (SY) SY.acc = true; }, 2500); };
@@ -228,15 +316,15 @@ function endStory() {
   st = 'storyend'; SY.res = { cprStart, aedT, shock: T.shock, gain }; render();
 }
 function storyHTML() {
-  return `<div class="card sc"><div style="display:flex;justify-content:space-between;align-items:center"><span class="pill">가상 상황</span><span class="small">충북 농촌 마을 · 심야 <button id="vbtn" class="vbtn">${VOICE.on?'🔊 해설 켬':'🔇 해설 끔'}</button></span></div>
+  return `<div class="card sc"><div style="display:flex;justify-content:space-between;align-items:center"><span class="pill">가상 상황</span><span class="small">${SX().place} <button id="vbtn" class="vbtn">${VOICE.on?'🔊 해설 켬':'🔇 해설 끔'}</button></span></div>
   <div id="cap" class="cap"></div>
-  <div class="clock"><span style="white-space:nowrap">신고 후</span><b id="clk">0:00</b><span class="eta">구급대 도착까지 <b id="eta">13:00</b></span></div><div class="sbar"><i id="sbar"></i></div>
+  <div class="clock"><span style="white-space:nowrap">신고 후</span><b id="clk">0:00</b><span class="eta">구급대 도착까지 <b id="eta">${SX().eta}</b></span></div><div class="sbar"><i id="sbar"></i></div>
   <svg id="map" viewBox="0 0 320 210" role="img" aria-label="가상 지도">
-   <rect x="0" y="0" width="320" height="210" rx="12" fill="#EEF3EA"/>
+   <rect x="0" y="0" width="320" height="210" rx="12" fill="${SX().bg}"/>
    <path d="M0 196 H320 M214 196 V0 M0 120 H320" stroke="#fff" stroke-width="10"/>
    <circle cx="214" cy="112" r="96" fill="none" stroke="#137C7C" stroke-dasharray="5 5" opacity=".6"/><text x="300" y="20" font-size="10" fill="#137C7C" text-anchor="end">호출 반경</text>
-   <g id="mA" transform="translate(272,58)"><rect x="-12" y="-10" width="24" height="20" rx="4" fill="#F2A007"/><text y="4" font-size="11" text-anchor="middle" fill="#fff" font-weight="900">AED</text><text y="24" font-size="10" text-anchor="middle" fill="#333">마을회관</text></g>
-   <g transform="translate(214,112)"><path d="M-14 0 L0 -13 L14 0 V13 H-14Z" fill="#fff" stroke="#0F2A4A" stroke-width="2"/><circle id="mPt" class="pt" r="5" cy="3"/><text y="28" font-size="10" text-anchor="middle" fill="#333">환자 집</text></g>
+   <g id="mA" transform="translate(272,58)"><rect x="-12" y="-10" width="24" height="20" rx="4" fill="#F2A007"/><text y="4" font-size="11" text-anchor="middle" fill="#fff" font-weight="900">AED</text><text y="24" font-size="10" text-anchor="middle" fill="#333">${SX().aed}</text></g>
+   <g transform="translate(214,112)"><path d="M-14 0 L0 -13 L14 0 V13 H-14Z" fill="#fff" stroke="#0F2A4A" stroke-width="2"/><circle id="mPt" class="pt" r="5" cy="3"/><text y="28" font-size="10" text-anchor="middle" fill="#333">${SX().house}</text></g>
    <g id="mC" transform="translate(146,168)"><circle r="9" fill="#137C7C"/><text y="4" font-size="10" text-anchor="middle" fill="#fff" font-weight="900">1</text>${me.role === 1 ? '<circle r="15" fill="none" stroke="#D93B2B" stroke-width="3"/>' : ''}</g>
    <g id="mD" transform="translate(156,50)"><circle r="9" fill="#0F2A4A"/><text y="4" font-size="10" text-anchor="middle" fill="#fff" font-weight="900">2</text>${me.role === 2 ? '<circle r="15" fill="none" stroke="#D93B2B" stroke-width="3"/>' : ''}</g>
    <g id="mAmb" style="display:none"><rect x="-14" y="-8" width="28" height="16" rx="3" fill="#fff" stroke="#D93B2B" stroke-width="2"/><text y="4" font-size="9" text-anchor="middle" fill="#D93B2B" font-weight="900">119</text></g>
@@ -248,15 +336,17 @@ function storyHTML() {
   <div style="display:flex;gap:8px;margin-top:6px"><button class="btn ghost" id="sfast" style="font-size:14px;padding:10px;margin:0">빠르게 ▶▶</button><button class="btn ghost" id="srst" style="font-size:14px;padding:10px;margin:0">처음부터</button></div></div>`;
 }
 function storyEndHTML() {
+  if (SCN === 'C') return storyEndC();
   const R = SY.res, W = s => (s / AMB * 100).toFixed(1) + '%';
-  return `<div class="card"><span class="pill">가상 상황 결과</span><h2 style="margin-top:10px">구급차를 기다린 13분 동안</h2>
+  return `<div class="card"><span class="pill">가상 상황 결과</span><h2 style="margin-top:10px">${SX().endTitle}</h2>
    <div class="cmp"><div class="lab">시민응답자 없이</div><div class="track"><i class="seg weak" style="left:${W(30)};width:calc(100% - ${W(30)})"></i><i class="mk red" style="left:100%"></i></div>
-   <p class="small">고령 배우자 혼자 영상통화 지도로 가슴압박 · AED는 구급대와 함께 <b>13:00</b></p>
+   <p class="small">${SX().endNo}</p>
    <div class="lab">시민응답자 호출</div><div class="track"><i class="seg weak" style="left:${W(30)};width:${W(R.cprStart - 30)}"></i><i class="seg" style="left:${W(R.cprStart)};width:calc(100% - ${W(R.cprStart)})"></i><i class="mk" style="left:${W(R.aedT)}"></i></div>
    <p class="small">숙련 가슴압박 <b>${fmt(R.cprStart)}</b> · AED 부착 <b>${fmt(R.aedT)}</b> · 제세동 <b>${fmt(R.shock)}</b></p></div>
    <div class="big2">AED가 약 <b>${Math.floor(R.gain / 60)}분 ${R.gain % 60 ? (R.gain % 60) + '초' : ''}</b> 빨리 도착</div>
    <p class="small">구급차가 늦을 것으로 AI가 예측한 신고에서만 이웃을 부르기 때문에, 구급대가 오기 전 공백을 메울 수 있습니다.<br>※ 가상 상황입니다. 시간은 보고서의 설계 장면을 바탕으로 한 예시입니다.</p></div>
    <div class="done">✓ 위치정보 파기 완료<br>✓ 선의의 응급의료 면책 안내 (「응급의료법」 제5조의2)<br>✓ 응답자 상해보험 적용 대상<br>✓ 내일 안부 연락이 예약되었습니다</div>
+   ${scRow()}
    <a class="btn" href="index.html?stay=1" style="background:#0F2A4A;color:#fff;text-align:center;text-decoration:none;box-sizing:border-box">다음 → 상황실에서 직접 판정해 보기</a><button class="btn ghost" id="again" style="font-size:15px;padding:12px">처음부터 다시 보기</button><button class="btn ghost" id="swap2" style="font-size:15px;padding:12px">${me.role === 1 ? 'AED 역할로 다시 보기' : '가슴압박 역할로 다시 보기'}</button><button class="btn ghost" id="back" style="font-size:15px;padding:12px">실시간 호출 기다리기</button>`;
 }
 
@@ -286,7 +376,7 @@ function render(){let h='';
  if(st==='story'){const ph=SY.ph;SY.ph='';setPanel(ph||'call');SY.shown=-1;drawStory();{const sg=SY.segs[SY.i],ce=document.getElementById('cap');if(sg&&sg.cap&&ce){ce.innerHTML=`<span>${'①②③④⑤⑥⑦⑧⑨'[SY.i]||''}</span>${sg.cap}`}const vb=document.getElementById('vbtn');if(vb)vb.onclick=()=>{VOICE.on=!VOICE.on;VOICE.busy=false;try{speechSynthesis.cancel()}catch(e){}vb.textContent=VOICE.on?'🔊 해설 켬':'🔇 해설 끔'}}
   const f=document.getElementById('sfast');if(f)f.onclick=()=>{const now=performance.now(),o=SY.speed,n=o===1?3:1;SY.segStart=now-(now-SY.segStart)*o/n;SY.speed=n;f.textContent=n===1?'빠르게 ▶▶':'보통 속도 ▶';};
   const r=document.getElementById('srst');if(r)r.onclick=()=>startStory();}
- if(st==='storyend'){const g=(i,fn)=>{const e=document.getElementById(i);if(e)e.onclick=fn};g('again',()=>startStory());g('swap2',()=>{me.role=me.role===1?2:1;W('role',me.role);me.name=RN()+'-'+me.id.slice(0,2).toUpperCase();W('name',me.name);pub({t:'join',id:me.id,name:me.name,role:me.role});startStory()});
+ if(st==='storyend'){document.querySelectorAll('[data-sc]').forEach(b=>b.onclick=()=>startStory(b.dataset.sc));const g=(i,fn)=>{const e=document.getElementById(i);if(e)e.onclick=fn};g('again',()=>startStory());g('swap2',()=>{me.role=me.role===1?2:1;W('role',me.role);me.name=RN()+'-'+me.id.slice(0,2).toUpperCase();W('name',me.name);pub({t:'join',id:me.id,name:me.name,role:me.role});startStory()});
   g('back',()=>{st='standby';auto=false;SY=null;render()});return}
  const on=(i,f)=>{const e=document.getElementById(i);if(e)e.onclick=f};
  if(st==='reg'){const b=document.getElementById('reg');
@@ -304,7 +394,7 @@ function render(){let h='';
 }
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 connect();document.addEventListener('pointerdown',unlock,{passive:true});
-if(q.get('go')==='1'){try{history.replaceState(null,'',location.pathname+(q.get('room')?'?room='+encodeURIComponent(q.get('room')):''))}catch(e){}unlock();if(!me.name){me.name=RN()+'-'+me.id.slice(0,2).toUpperCase();W('name',me.name)}pub({t:'join',id:me.id,name:me.name,role:me.role});st='standby';startStory()}
+if(q.get('go')==='1'){try{history.replaceState(null,'',location.pathname+(q.get('room')?'?room='+encodeURIComponent(q.get('room')):''))}catch(e){}unlock();if(!me.name){me.name=RN()+'-'+me.id.slice(0,2).toUpperCase();W('name',me.name)}pub({t:'join',id:me.id,name:me.name,role:me.role});st='standby';startStory((q.get('sc')||'A').toUpperCase())}
 else{if(me.name){pub({t:'join',id:me.id,name:me.name,role:me.role});startCd()}render();}
 </script>
 </body>
