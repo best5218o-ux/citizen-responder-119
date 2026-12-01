@@ -58,7 +58,7 @@ label.ck input{width:22px;height:22px;flex:none;margin-top:1px}
 .track .seg{position:absolute;top:0;height:100%;background:var(--teal);border-radius:8px}.track .seg.weak{background:#9FD3CF}
 .track .mk{position:absolute;top:-4px;width:6px;height:24px;margin-left:-3px;background:#F2A007;border-radius:3px}.track .mk.red{background:var(--red)}
 .big2{font-size:22px;font-weight:900;color:var(--navy);margin:12px 0 4px;text-align:center}.big2 b{color:var(--red)}
-.sc .pill{white-space:nowrap}.cap{background:#0F2A4A;color:#fff;border-radius:14px;padding:12px 14px;margin:10px 0 4px;font-size:19px;font-weight:900;line-height:1.4;min-height:58px;display:flex;gap:10px;align-items:flex-start}
+.sc .pill{white-space:nowrap}.cap{background:#0F2A4A;color:#fff;border-radius:14px;padding:12px 14px;margin:10px 0 4px;font-size:18px;font-weight:900;line-height:1.4;min-height:76px;box-sizing:border-box;align-items:center;word-break:keep-all;display:flex;gap:10px;align-items:flex-start}
 .cap span{flex:none;color:#FF8A7A;font-size:22px;line-height:1.2}.cap.in{animation:capin .45s ease}@keyframes capin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .vbtn{border:1px solid #ccd;background:#fff;border-radius:999px;font-size:12px;padding:3px 8px;margin-left:4px;cursor:pointer}
 </style>
@@ -83,7 +83,7 @@ let es;function connect(){es=new EventSource(`https://ntfy.sh/${TOPIC}/sse?since
 function net(t){document.getElementById('net').textContent=t+' · ntfy.sh 공개 실시간 채널 (별칭만 전송, 위치정보 미수집)'}
 // ---- audio
 let AC=null;function unlock(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume()}catch(e){}}
-function tone(f,d,v=.25){if(!AC)return;try{if(typeof talking==='function'&&talking(performance.now()))return}catch(e){}const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;o.type='square';g.gain.value=v;o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d)}
+function tone(f,d,v=.25){if(!AC)return;try{if(VOICE.on&&talking(performance.now()))return}catch(e){}const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;o.type='square';g.gain.value=v;o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d)}
 let siren=null;function sirenOn(){sirenOff();let k=0;siren=setInterval(()=>{tone(k++%2?880:660,.22,.18)},280);try{navigator.vibrate&&navigator.vibrate([400,200,400,200,400,200,400])}catch(e){}}
 function sirenOff(){if(siren)clearInterval(siren);siren=null;try{navigator.vibrate&&navigator.vibrate(0)}catch(e){}}
 let metro=null;function metroOn(){metroOff();metro=setInterval(()=>tone(1200,.04,.3),545)}function metroOff(){if(metro)clearInterval(metro);metro=null}
@@ -107,25 +107,25 @@ function soloCall(){unlock();local=true;call={callId:'L'+Date.now(),dist:{[me.id
 let SY = null;
 const fmt = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 let SCN = 'A'; let AMB = 780; // 구급대 도착 13:00 (인접 센터 9.5km, 관할 구급차 타 현장)
-const VOICE = { on: true, ok: 'speechSynthesis' in window, v: null };
+const VOICE = { on: false, ok: 'speechSynthesis' in window, v: null };
 function pickVoice() { try { const vs = speechSynthesis.getVoices(); VOICE.v = vs.find(v => /ko/i.test(v.lang)) || null; if (!VOICE.v) VOICE.ok = false; } catch (e) { VOICE.ok = false } }
 if (VOICE.ok) { pickVoice(); try { speechSynthesis.onvoiceschanged = () => { VOICE.ok = true; pickVoice() } } catch (e) {} }
 function say(t) { VOICE.busy = false; if (!VOICE.on || !VOICE.ok || !VOICE.v) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.voice = VOICE.v; u.lang = VOICE.v.lang; u.rate = 0.92; u.pitch = 1; const n0 = performance.now(); VOICE.busy = true; VOICE.endAt = 0; VOICE.minEnd = n0 + t.length * 210 + 700; VOICE.until = n0 + t.length * 330 + 3000; u.onend = u.onerror = () => { VOICE.busy = false; VOICE.endAt = performance.now() }; speechSynthesis.speak(u) } catch (e) { VOICE.busy = false } }
-function talking(now) { if (!VOICE.on || !VOICE.ok || !VOICE.v) return false; if (now < (VOICE.minEnd || 0)) return true; if (VOICE.busy && now < VOICE.until) return true; return VOICE.endAt && now - VOICE.endAt < 500; }
-function showCap(t, n) { const e = document.getElementById('cap'); if (!e) return; e.innerHTML = `<span>${n}</span>${t}`; e.classList.remove('in'); void e.offsetWidth; e.classList.add('in'); say(t) }
+function talking(now) { if (!VOICE.on || !VOICE.ok || !VOICE.v) return now < (VOICE.capEnd || 0); if (now < (VOICE.minEnd || 0)) return true; if (VOICE.busy && now < VOICE.until) return true; return VOICE.endAt && now - VOICE.endAt < 500; }
+function showCap(t, n) { const e = document.getElementById('cap'); if (!e) return; e.innerHTML = `<span>${n}</span>${t}`; e.classList.remove('in'); void e.offsetWidth; e.classList.add('in'); VOICE.capEnd = performance.now() + Math.max(2600, t.length * 110 + 900); say(t) }
 // ===== 상황 B(아파트)·C(도심) — A와 같은 틀, 내용만 다름 =====
 const SXL = {
   A: { place: '충북 농촌 마을 · 심야', house: '환자 집', aed: '마을회관', bg: '#EEF3EA', eta: '13:00', endTitle: '구급차를 기다린 13분 동안', endNo: '고령 배우자 혼자 영상통화 지도로 가슴압박 · AED는 구급대와 함께 <b>13:00</b>' },
-  B: { place: '인천 아파트 단지 · 저녁', house: '103동 22층', aed: '관리사무소', bg: '#ECEFF3', eta: '7:47', endTitle: '22층까지 7분 47초', endNo: '가족 혼자 영상통화 지도로 가슴압박 · 구급차는 4:47 정문 도착, 환자 접촉과 AED는 <b>7:47</b>' },
-  C: { place: '경남 도심 상가 · 오후', house: '상가 1층', aed: '지하철역', bg: '#EEEFF2', eta: '2:54' } };
+  B: { mapx: '<g fill="#D5DBE4" stroke="#BCC6D3"><rect x="26" y="26" width="52" height="74" rx="3"/><rect x="26" y="132" width="52" height="52" rx="3"/><rect x="238" y="134" width="60" height="50" rx="3"/><rect x="190" y="92" width="48" height="44" rx="3" fill="#C6D0DE"/></g><g font-size="9" fill="#6B7686" text-anchor="middle"><text x="52" y="96">101동</text><text x="52" y="180">105동</text><text x="268" y="180">106동</text></g>', place: '인천 아파트 단지 · 저녁', house: '103동 22층', aed: '관리사무소', bg: '#ECEFF3', eta: '7:47', endTitle: '22층까지 7분 47초', endNo: '가족 혼자 영상통화 지도로 가슴압박 · 구급차는 4:47 정문 도착, 환자 접촉과 AED는 <b>7:47</b>' },
+  C: { mapx: '<g fill="#DADDE3"><rect x="20" y="22" width="84" height="84" rx="3"/><rect x="20" y="134" width="84" height="50" rx="3"/><rect x="232" y="134" width="70" height="50" rx="3"/><rect x="232" y="22" width="70" height="84" rx="3" opacity=".55"/></g>', place: '경남 도심 상가 · 오후', house: '상가 1층', aed: '지하철역', bg: '#EEEFF2', eta: '2:54' } };
 const SX = () => SXL[SCN];
 function storyPlanX(role) {
   const r1 = role === 1;
   if (SCN === 'B') {
     const T = { cprArr: 110, aedAt: 150, aedArr: 227, shock: 247 };
     const segs = [
-      { s0: 0, s1: 45, ms: 3200, ph: 'call', cap: '저녁 8시, 아파트 22층에서 60대 남성이 쓰러졌습니다' },
-      { s0: 45, s1: 55, ms: 3200, ph: 'ai', cap: 'AI 판단 — 구급차는 5분, 22층까지 3분이 더 걸립니다' },
+      { s0: 0, s1: 45, ms: 3200, ph: 'call', cap: '저녁 8시, 아파트 22층에서 쓰러졌습니다' },
+      { s0: 45, s1: 55, ms: 3200, ph: 'ai', cap: 'AI 판단 — 22층까지 8분, 늦습니다' },
       { alert: true, at: 55, cap: '그래서 119가 같은 단지의 당신을 부릅니다' },
       { s0: 55, s1: 70, ms: 1800, ph: 'assign', cap: r1 ? '당신은 가슴압박, 관리사무소 직원은 AED' : '당신은 AED, 같은 동 이웃은 가슴압박' },
       r1 ? { s0: 70, s1: T.cprArr, ms: 3000, ph: 'move', cap: '엘리베이터로 22층에 올라갑니다' } : { s0: 70, s1: T.aedAt, ms: 3000, ph: 'aedget', cap: '관리사무소에서 AED를 꺼냅니다' },
@@ -153,10 +153,10 @@ function storyPlanX(role) {
   }
   const T = { cprArr: Infinity, aedAt: Infinity, aedArr: Infinity, shock: Infinity };
   const segs = [
-    { s0: 0, s1: 40, ms: 3200, ph: 'call', cap: '오후 2시, 상가 1층에서 50대 남성이 쓰러졌습니다' },
+    { s0: 0, s1: 40, ms: 3200, ph: 'call', cap: '오후 2시, 상가 1층에서 쓰러졌습니다' },
     { s0: 40, s1: 50, ms: 3200, ph: 'ai', cap: 'AI 판단 — 구급차가 3분 안에 옵니다' },
     { s0: 50, s1: 70, ms: 3200, ph: 'nocall', cap: '그래서 119는 당신을 부르지 않습니다' },
-    { s0: 70, s1: 150, ms: 3200, ph: 'nocall', cap: '가장 가까운 응답자도 구급차보다 늦기 때문입니다' },
+    { s0: 70, s1: 150, ms: 3200, ph: 'nocall', cap: '가까운 응답자도 구급차보다 늦습니다' },
     { s0: 150, s1: AMB, ms: 2600, ph: 'nocall', cap: '2분 54초, 구급대가 먼저 도착했습니다' },
     { s0: AMB, s1: AMB + 15, ms: 3200, ph: 'handoffc', cap: '필요할 때만 부르는 것, 선별 호출입니다' },
   ];
@@ -246,7 +246,7 @@ function tickStory(now) {
   if (SY.capI !== SY.i && seg.cap) { SY.capI = SY.i; showCap(seg.cap, '①②③④⑤⑥⑦⑧⑨'[SY.i] || ''); }
   if (seg.alert) {
     if (!SY.alertAt) { SY.alertAt = now; SY.t = seg.at; setPanel('alert'); }
-    if (!SY.sir && !talking(now)) { SY.sir = 1; sirenOn(); }
+    if (!SY.sir && (!VOICE.on || !talking(now))) { SY.sir = 1; sirenOn(); }
     const left = Math.max(0, 5 - Math.floor((now - SY.alertAt) / 1000));
     const e = document.getElementById('autoacc'); if (e) e.textContent = left;
     if ((SY.acc || left <= 0) && !talking(now)) { sirenOff(); SY.i++; SY.segStart = now; }
@@ -316,12 +316,12 @@ function endStory() {
   st = 'storyend'; SY.res = { cprStart, aedT, shock: T.shock, gain }; render();
 }
 function storyHTML() {
-  return `<div class="card sc"><div style="display:flex;justify-content:space-between;align-items:center"><span class="pill">가상 상황</span><span class="small">${SX().place} <button id="vbtn" class="vbtn">${VOICE.on?'🔊 해설 켬':'🔇 해설 끔'}</button></span></div>
+  return `<div class="card sc"><div style="display:flex;justify-content:space-between;align-items:center"><span class="pill">가상 상황</span><span class="small">${SX().place} <button id="vbtn" class="vbtn">${VOICE.on?'🔊 음성 켬':'🔇 음성 끔'}</button></span></div>
   <div id="cap" class="cap"></div>
   <div class="clock"><span style="white-space:nowrap">신고 후</span><b id="clk">0:00</b><span class="eta">구급대 도착까지 <b id="eta">${SX().eta}</b></span></div><div class="sbar"><i id="sbar"></i></div>
   <svg id="map" viewBox="0 0 320 210" role="img" aria-label="가상 지도">
    <rect x="0" y="0" width="320" height="210" rx="12" fill="${SX().bg}"/>
-   <path d="M0 196 H320 M214 196 V0 M0 120 H320" stroke="#fff" stroke-width="10"/>
+   <path d="M0 196 H320 M214 196 V0 M0 120 H320" stroke="#fff" stroke-width="10"/>${SX().mapx||''}
    <circle cx="214" cy="112" r="96" fill="none" stroke="#137C7C" stroke-dasharray="5 5" opacity=".6"/><text x="300" y="20" font-size="10" fill="#137C7C" text-anchor="end">호출 반경</text>
    <g id="mA" transform="translate(272,58)"><rect x="-12" y="-10" width="24" height="20" rx="4" fill="#F2A007"/><text y="4" font-size="11" text-anchor="middle" fill="#fff" font-weight="900">AED</text><text y="24" font-size="10" text-anchor="middle" fill="#333">${SX().aed}</text></g>
    <g transform="translate(214,112)"><path d="M-14 0 L0 -13 L14 0 V13 H-14Z" fill="#fff" stroke="#0F2A4A" stroke-width="2"/><circle id="mPt" class="pt" r="5" cy="3"/><text y="28" font-size="10" text-anchor="middle" fill="#333">${SX().house}</text></g>
@@ -373,7 +373,7 @@ function render(){let h='';
  if(st==='story')h=storyHTML();
  if(st==='storyend')h=storyEndHTML();
  app.innerHTML=h;
- if(st==='story'){const ph=SY.ph;SY.ph='';setPanel(ph||'call');SY.shown=-1;drawStory();{const sg=SY.segs[SY.i],ce=document.getElementById('cap');if(sg&&sg.cap&&ce){ce.innerHTML=`<span>${'①②③④⑤⑥⑦⑧⑨'[SY.i]||''}</span>${sg.cap}`}const vb=document.getElementById('vbtn');if(vb)vb.onclick=()=>{VOICE.on=!VOICE.on;VOICE.busy=false;try{speechSynthesis.cancel()}catch(e){}vb.textContent=VOICE.on?'🔊 해설 켬':'🔇 해설 끔'}}
+ if(st==='story'){const ph=SY.ph;SY.ph='';setPanel(ph||'call');SY.shown=-1;drawStory();{const sg=SY.segs[SY.i],ce=document.getElementById('cap');if(sg&&sg.cap&&ce){ce.innerHTML=`<span>${'①②③④⑤⑥⑦⑧⑨'[SY.i]||''}</span>${sg.cap}`}const vb=document.getElementById('vbtn');if(vb)vb.onclick=()=>{VOICE.on=!VOICE.on;VOICE.busy=false;try{speechSynthesis.cancel()}catch(e){}vb.textContent=VOICE.on?'🔊 음성 켬':'🔇 음성 끔'}}
   const f=document.getElementById('sfast');if(f)f.onclick=()=>{const now=performance.now(),o=SY.speed,n=o===1?3:1;SY.segStart=now-(now-SY.segStart)*o/n;SY.speed=n;f.textContent=n===1?'빠르게 ▶▶':'보통 속도 ▶';};
   const r=document.getElementById('srst');if(r)r.onclick=()=>startStory();}
  if(st==='storyend'){document.querySelectorAll('[data-sc]').forEach(b=>b.onclick=()=>startStory(b.dataset.sc));const g=(i,fn)=>{const e=document.getElementById(i);if(e)e.onclick=fn};g('again',()=>startStory());g('swap2',()=>{me.role=me.role===1?2:1;W('role',me.role);me.name=RN()+'-'+me.id.slice(0,2).toUpperCase();W('name',me.name);pub({t:'join',id:me.id,name:me.name,role:me.role});startStory()});
